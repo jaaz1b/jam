@@ -163,7 +163,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL -o /tmp/ffmpeg.zip https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip
-          mkdir -p /tmp/ff && unzip -q /tmp/ffmpeg.zip -d /tmp/ff
+          mkdir -p /tmp/ff && 7z x -y "-o$(cygpath -w /tmp/ff)" "$(cygpath -w /tmp/ffmpeg.zip)" >/dev/null
           D=windows/app/app-resources/windows
           cp /tmp/ff/*/bin/ffmpeg.exe "$D"/ffmpeg.exe
           mkdir -p "$D"/licenses && cp /tmp/ff/*/LICENSE.txt "$D"/licenses/FFmpeg-LICENSE.txt
