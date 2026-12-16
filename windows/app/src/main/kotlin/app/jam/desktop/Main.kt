@@ -239,7 +239,9 @@ object Restart {
     fun now() {
         val exe = ProcessHandle.current().info().command().orElse(null)
         val args = ProcessHandle.current().info().arguments().orElse(emptyArray())
-        if (exe != null) runCatching { ProcessBuilder(listOf(exe) + args).start() }
+        // The new Jam waits for this one to be gone: otherwise it finds this one still running, hands it
+        // over and quits, and then this one quits too (nothing left open).
+        if (exe != null) runCatching { ProcessBuilder(listOf(exe) + args).also { it.environment()["JAM_AFTER_PID"] = ProcessHandle.current().pid().toString() }.start() }
         quit()
     }
 }

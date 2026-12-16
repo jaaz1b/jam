@@ -37,3 +37,10 @@ com/music/spotui/ui/components/Motion.kt => \.clickable\(source, indication = nu
 # browser), else the Discord app's own (DiscordIpc) — never both.
 app/jam/android/Discord.kt => ^    fun onNowPlaying\(np: NowPlaying\?\) = push\(Presence\.build\(np\)\)$ =>     fun onNowPlaying(np: NowPlaying?) { val a = Presence.build(np); push(a); desktopIpc(a, state == State.CONNECTED) }
 app/jam/android/Discord.kt => ^    fun refresh\(\) \{ lastKey = null; push\(Presence\.build\(Player\.current\)\) \}$ =>     fun refresh() { lastKey = null; val a = Presence.build(Player.current); push(a); desktopIpc(a, state == State.CONNECTED) }
+# A session code (or a pass from another device) taken: Jam itself starts again (the phone's launch intent means nothing on the PC, and exiting alone just closed Jam). The browser may take a while to start the first time: the cookies wait for it.
+com/music/spotui/pass/PassAndroid.kt => launch\?\.let\(c::startActivity\) => Unit
+com/music/spotui/pass/PassAndroid.kt => Runtime\.getRuntime\(\)\.exit\(0\) => app.jam.desktop.Restart.now()
+com/music/spotui/pass/PassAndroid.kt => done\.await\(5, => done.await(90,
+# ...and are set off the UI thread (starting the browser takes seconds: the window would freeze).
+com/music/spotui/pass/PassAndroid.kt => ^(\s*)Handler\(Looper\.getMainLooper\(\)\)\.post \{$ => $1Thread {
+com/music/spotui/pass/PassAndroid.kt => ^(\s*)done\.countDown\(\)$ => $1done.countDown()\n$1}.also { it.isDaemon = true }.start()\n$1run {

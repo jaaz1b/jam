@@ -108,6 +108,11 @@ object Single {
     @Volatile var onLink: ((String) -> Unit)? = null
     private val portFile get() = java.io.File(Desk.dataDir, "instance.port")
     fun claim(args: Array<String>) {
+        // Started again by the Jam before it (a restart): that one is let finish quitting first.
+        System.getenv("JAM_AFTER_PID")?.toLongOrNull()?.let { pid ->
+            runCatching { ProcessHandle.of(pid).ifPresent { it.onExit().get(15, java.util.concurrent.TimeUnit.SECONDS) } }
+            runCatching { portFile.delete() }
+        }
         val port = runCatching { portFile.readText().trim().toInt() }.getOrNull()
         if (port != null) runCatching {
             java.net.Socket("127.0.0.1", port).use { s -> s.soTimeout = 2000; s.getOutputStream().write(((args.firstOrNull() ?: "") + "\n").toByteArray()); s.getOutputStream().flush(); s.getInputStream().read() }

@@ -102,28 +102,79 @@ class Edge private constructor(val profile: String, private val process: Process
         fun stop(profile: String) { running.remove(profile)?.quit() }
         fun stopAll() { running.keys.toList().forEach { stop(it) } }
 
-        /** Edge, Chrome or Chromium on this PC, or null. */
-        fun find(): File? {
-            (System.getProperty("jam.browser") ?: System.getenv("JAM_BROWSER"))?.let { File(it) }?.takeIf { it.isFile }?.let { return it }
+        /** The first browser Jam can run on this PC, or null. */
+        fun find(): File? = all().firstOrNull()
+
+        /**
+         * Every Chromium browser Jam can run on this PC, best first: Edge, Chrome, then Edge's shared
+         * core (still there when Edge itself was removed), Brave, Vivaldi, Chromium, what Windows' App
+         * Paths name, and last the WebView2 runtime. The one that last worked comes first.
+         */
+        fun all(): List<File> {
+            (System.getProperty("jam.browser") ?: System.getenv("JAM_BROWSER"))?.let { File(it) }?.takeIf { it.isFile }?.let { return listOf(it) }
             val env = { k: String -> System.getenv(k).orEmpty() }
-            val candidates = if (Desk.isWindows) listOf(
-                "${env("ProgramFiles(x86)")}\\Microsoft\\Edge\\Application\\msedge.exe",
-                "${env("ProgramFiles")}\\Microsoft\\Edge\\Application\\msedge.exe",
-                "${env("LOCALAPPDATA")}\\Microsoft\\Edge\\Application\\msedge.exe",
-                "${env("ProgramFiles")}\\Google\\Chrome\\Application\\chrome.exe",
-                "${env("ProgramFiles(x86)")}\\Google\\Chrome\\Application\\chrome.exe",
-                "${env("LOCALAPPDATA")}\\Google\\Chrome\\Application\\chrome.exe",
-            ) else listOf(
+            val found = LinkedHashSet<File>()
+            fun add(path: String) { File(path).takeIf { it.isFile }?.let { found.add(it.absoluteFile) } }
+            /** <dir>\<newest version>\<exe>, as Edge's core and WebView2 keep theirs. */
+            fun versioned(dir: String, exe: String) {
+                File(dir).listFiles()?.filter { it.isDirectory && it.name.first().isDigit() }
+                    ?.sortedWith(compareByDescending<File> { f -> f.name.split('.').map { it.toIntOrNull() ?: 0 }.let { v -> v.getOrElse(0) { 0 } * 1_000_000_000L + v.getOrElse(1) { 0 } * 1_000_000L + v.getOrElse(2) { 0 } * 100L + v.getOrElse(3) { 0 } } })
+                    ?.forEach { add(File(it, exe).path) }
+            }
+            if (Desk.isWindows) {
+                val pf = env("ProgramFiles"); val pf86 = env("ProgramFiles(x86)"); val local = env("LOCALAPPDATA")
+                for (root in listOf(pf86, pf, local)) add("$root\\Microsoft\\Edge\\Application\\msedge.exe")
+                for (root in listOf(pf, pf86, local)) add("$root\\Google\\Chrome\\Application\\chrome.exe")
+                for (root in listOf(pf86, pf)) versioned("$root\\Microsoft\\EdgeCore", "msedge.exe")
+                for (root in listOf(pf, pf86, local)) add("$root\\BraveSoftware\\Brave-Browser\\Application\\brave.exe")
+                for (root in listOf(local, pf, pf86)) add("$root\\Vivaldi\\Application\\vivaldi.exe")
+                for (root in listOf(local, pf, pf86)) add("$root\\Chromium\\Application\\chrome.exe")
+                for (exe in listOf("msedge.exe", "chrome.exe", "brave.exe", "vivaldi.exe")) for (hive in listOf(com.sun.jna.platform.win32.WinReg.HKEY_LOCAL_MACHINE, com.sun.jna.platform.win32.WinReg.HKEY_CURRENT_USER)) runCatching {
+                    add(com.sun.jna.platform.win32.Advapi32Util.registryGetStringValue(hive, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\$exe", "").trim('"'))
+                }
+                for (root in listOf(pf86, pf)) versioned("$root\\Microsoft\\EdgeWebView\\Application", "msedgewebview2.exe")
+            } else listOf(
                 "/usr/bin/microsoft-edge", "/usr/bin/microsoft-edge-stable", "/usr/bin/google-chrome",
-                "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser",
-            )
-            return candidates.map(::File).firstOrNull { it.isFile }
+                "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/brave-browser",
+            ).forEach(::add)
+            val last = runCatching { File(lastFile.readText().trim()) }.getOrNull()?.takeIf { it.isFile }
+            return listOfNotNull(last) + found.filter { it != last }
         }
+        private val lastFile get() = File(Desk.dataDir, "browser.txt")
+        @Volatile private var told = false
 
         private fun start(profile: String): Edge {
-            val exe = find() ?: throw IllegalStateException("Microsoft Edge was not found")
+            val list = all()
+            if (list.isEmpty()) {
+                if (!told) { told = true; app.jam.desktop.shim.Notices.alert("Jam needs a browser engine",
+                    "Jam signs in to Spotify and plays it through a Chromium browser running hidden in the background (Microsoft Edge, Google Chrome or Brave), and none was found on this PC.\n\nInstall Microsoft Edge (microsoft.com/edge) or Google Chrome, then open Jam again. It stays out of sight: Jam never shows its windows.") }
+                throw IllegalStateException("no browser was found (Edge, Chrome, Brave, Vivaldi or Chromium)")
+            }
+            var error: Throwable? = null
+            for (exe in list) {
+                try { return launch(exe, profile).also { runCatching { lastFile.writeText(exe.path) } } }
+                catch (t: Throwable) { error = t; Desk.log('W', "Edge", "$profile: ${exe.path} did not start: ${t.message}", null) }
+            }
+            throw IllegalStateException("no browser on this PC would start: ${error?.message}", error)
+        }
+
+        /** Brave plays protected audio (Spotify's) only once Widevine is allowed: allowed in Jam's profile. */
+        private fun allowWidevine(exe: File, dir: File) {
+            if (!exe.name.equals("brave.exe", true) && !exe.name.startsWith("brave")) return
+            runCatching {
+                val f = File(dir, "Local State")
+                val o = runCatching { JSONObject(f.readText()) }.getOrDefault(JSONObject())
+                val brave = o.optJSONObject("brave") ?: JSONObject().also { o.put("brave", it) }
+                if (brave.optBoolean("widevine_opted_in")) return
+                brave.put("widevine_opted_in", true)
+                f.writeText(o.toString())
+            }
+        }
+
+        private fun launch(exe: File, profile: String): Edge {
             val port = ServerSocket(0).use { it.localPort }
             val dir = profileDir(profile).apply { mkdirs() }
+            allowWidevine(exe, dir)
             val headless = System.getProperty("jam.headless") != null || !Desk.isWindows && System.getenv("DISPLAY").isNullOrEmpty()
             val args = mutableListOf(
                 exe.absolutePath,
