@@ -16,7 +16,9 @@ import java.util.concurrent.TimeUnit
  * windows never show: they are created off screen and taken off the taskbar and Alt+Tab
  * ([HiddenWindows]); what a web view shows is drawn inside Jam's window from the page's screencast.
  */
-class Edge private constructor(val profile: String, private val process: Process, val port: Int) {
+class Edge private constructor(val profile: String, private val process: Process?, val port: Int) {
+    /** The browser's own process: often not the one started (Edge's launcher starts it and leaves). */
+    @Volatile private var realPid: Long = process?.pid() ?: 0L
     val browser: Cdp
     /** The browser's own user agent (its real version), for the app's HTTP calls that go with the page's. */
     val userAgent: String
@@ -31,14 +33,14 @@ class Edge private constructor(val profile: String, private val process: Process
         browser.onEvent = { method, params, _ ->
             if (method == "Target.targetCreated") {
                 val info = params.getJSONObject("targetInfo")
-                if (info.optString("type") == "page") { HiddenWindows.hide(process); Pages.popup(this, info) }
+                if (info.optString("type") == "page") { process?.let(HiddenWindows::hide); HiddenWindows.track(realPid); Pages.popup(this, info) }
             }
         }
         browser.fire("Target.setDiscoverTargets", json("discover" to true))
         // The browser's real process (it may not be the one started), for hiding its windows.
         runCatching {
             browser.callSync("SystemInfo.getProcessInfo", JSONObject()).optJSONArray("processInfo")?.let { list ->
-                for (i in 0 until list.length()) list.getJSONObject(i).takeIf { it.optString("type") == "browser" }?.let { HiddenWindows.track(it.optLong("id")) }
+                for (i in 0 until list.length()) list.getJSONObject(i).takeIf { it.optString("type") == "browser" }?.let { realPid = it.optLong("id"); HiddenWindows.track(realPid) }
             }
         }
         // Tabs restored from an earlier run (the browser was closed with them open): not Jam's pages now.
@@ -51,12 +53,12 @@ class Edge private constructor(val profile: String, private val process: Process
         }
     }
 
-    val alive: Boolean get() = process.isAlive
+    val alive: Boolean get() = process?.isAlive == true || ProcessHandle.of(realPid).map { it.isAlive }.orElse(false)
 
     /** A new page (a tab in its own hidden window), ready to drive. */
     fun newTarget(): String {
         val r = browser.callSync("Target.createTarget", json("url" to "about:blank", "newWindow" to true, "background" to true))
-        HiddenWindows.hide(process)
+        process?.let(HiddenWindows::hide); HiddenWindows.track(realPid)
         return r.getString("targetId")
     }
     fun pageSocketUrl(targetId: String) = "ws://127.0.0.1:$port/devtools/page/$targetId"
@@ -77,9 +79,10 @@ class Edge private constructor(val profile: String, private val process: Process
 
     fun quit() {
         runCatching { browser.callSync("Browser.close", ms = 3000) }
-        runCatching { process.waitFor(3, TimeUnit.SECONDS) }
-        runCatching { process.toHandle().descendants().forEach { it.destroy() } }
-        runCatching { process.destroy() }
+        runCatching { process?.waitFor(3, TimeUnit.SECONDS) }
+        runCatching { process?.toHandle()?.descendants()?.forEach { it.destroy() } }
+        runCatching { process?.destroy() }
+        runCatching { ProcessHandle.of(realPid).ifPresent { h -> h.descendants().forEach { it.destroy() }; h.destroy() } }
     }
 
     companion object {
@@ -88,6 +91,15 @@ class Edge private constructor(val profile: String, private val process: Process
         const val DEFAULT = "Default"
 
         fun profileDir(profile: String): File = File(Desk.dataDir, "web/" + profile.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+        /**
+         * The folder [exe] keeps [profile] in: Edge and Chrome share Jam's usual one (as before); any other
+         * browser has its own (a profile written by a newer browser is refused by an older one).
+         */
+        private fun dirFor(exe: File, profile: String): File {
+            val family = exe.nameWithoutExtension.lowercase()
+            return if (family == "msedge" || family == "chrome") profileDir(profile)
+            else File(Desk.dataDir, "web-$family/" + profile.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+        }
         fun profiles(): List<String> = File(Desk.dataDir, "web").listFiles()?.filter { it.isDirectory }?.map { it.name }.orEmpty().ifEmpty { listOf(DEFAULT) }
 
         /** The browser of [profile], started if need be (blocks up to 30 s: never on the UI thread for a cold start). */
@@ -150,9 +162,12 @@ class Edge private constructor(val profile: String, private val process: Process
                     "Jam signs in to Spotify and plays it through a Chromium browser running hidden in the background (Microsoft Edge, Google Chrome or Brave), and none was found on this PC.\n\nInstall Microsoft Edge (microsoft.com/edge) or Google Chrome, then open Jam again. It stays out of sight: Jam never shows its windows.") }
                 throw IllegalStateException("no browser was found (Edge, Chrome, Brave, Vivaldi or Chromium)")
             }
+            policies()
+            for (d in (listOf(profileDir(profile)) + list.map { dirFor(it, profile) }).distinct()) leftover(profile, d)?.let { return it }
             var error: Throwable? = null
             for (exe in list) {
-                try { return launch(exe, profile).also { runCatching { lastFile.writeText(exe.path) } } }
+                val dir = dirFor(exe, profile)
+                try { return launch(exe, profile, dir).also { runCatching { lastFile.writeText(exe.path) } } }
                 catch (t: Throwable) { error = t; Desk.log('W', "Edge", "$profile: ${exe.path} did not start: ${t.message}", null) }
             }
             throw IllegalStateException("no browser on this PC would start: ${error?.message}", error)
@@ -171,9 +186,15 @@ class Edge private constructor(val profile: String, private val process: Process
             }
         }
 
-        private fun launch(exe: File, profile: String): Edge {
+        /** True when a running browser has the folder (its lockfile cannot be removed). */
+        private fun held(dir: File): Boolean = Desk.isWindows && File(dir, "lockfile").let { it.exists() && !it.delete() }
+
+        private fun launch(exe: File, profile: String, dir: File): Edge {
             val port = ServerSocket(0).use { it.localPort }
-            val dir = profileDir(profile).apply { mkdirs() }
+            dir.mkdirs()
+            // A browser holds the folder and Jam cannot drive it (no DevTools port): closed, or every new
+            // browser would only hand over to it and close at once.
+            if (held(dir)) { closeHolders(dir, "it holds the folder without a DevTools port"); Thread.sleep(800) }
             allowWidevine(exe, dir)
             val headless = System.getProperty("jam.headless") != null || !Desk.isWindows && System.getenv("DISPLAY").isNullOrEmpty()
             val args = mutableListOf(
@@ -197,19 +218,80 @@ class Edge private constructor(val profile: String, private val process: Process
             )
             if (headless) args.add(1, "--headless=new")
             val log = File(Desk.dataDir, "browser-$profile.log")
+            val started = System.currentTimeMillis()
             val process = ProcessBuilder(args).redirectErrorStream(true).redirectOutput(log).start()
-            val end = System.currentTimeMillis() + 30_000
+            val end = started + 30_000
+            var gone = 0L
             while (System.currentTimeMillis() < end) {
-                if (!process.isAlive) throw IllegalStateException("the browser closed at once (see ${log.name})")
-                val up = runCatching { Cdp.http.newCall(Request.Builder().url("http://127.0.0.1:$port/json/version").build()).execute().use { it.isSuccessful } }.getOrDefault(false)
-                if (up) {
+                // Our port, or the one the browser wrote down (a launcher that handed over to the real
+                // browser, which keeps the arguments).
+                val ports = listOfNotNull(port, activePort(dir, started))
+                ports.firstOrNull(::answers)?.let { p ->
                     HiddenWindows.hide(process)
-                    // The first window (about:blank) is not a page of the app: closed once a page of ours exists.
-                    return Edge(profile, process, port).also { Desk.log('I', "Edge", "$profile: ${it.version} on port $port", null) }
+                    return Edge(profile, process, p).also { Desk.log('I', "Edge", "$profile: ${it.version} on port $p (${exe.name})", null) }
+                }
+                if (!process.isAlive) {
+                    if (gone == 0L) gone = System.currentTimeMillis()
+                    // Gone and nothing answering after a while: it did not start (or handed over to a
+                    // browser that is not Jam's).
+                    if (System.currentTimeMillis() - gone > 8_000) {
+                        closeHolders(dir, "it was started from ${exe.name} without the DevTools port")
+                        throw IllegalStateException("the browser closed at once (code ${runCatching { process.exitValue() }.getOrNull()}; see ${log.name})")
+                    }
                 }
                 Thread.sleep(200)
             }
             process.destroy(); throw IllegalStateException("the browser did not open its DevTools port")
+        }
+
+        /** Processes whose command line names [dir] (the browser and its helpers), with that command line. */
+        private fun holders(dir: File): List<Pair<Long, String>> {
+            if (!Desk.isWindows) return emptyList()
+            return runCatching {
+                val p = ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-Command",
+                    "Get-CimInstance Win32_Process | Where-Object { \$_.CommandLine -like '*--user-data-dir=*' } | ForEach-Object { [string]\$_.ProcessId + [char]9 + \$_.CommandLine }")
+                    .redirectErrorStream(true).start()
+                val out = p.inputStream.bufferedReader().readText()
+                p.waitFor(20, TimeUnit.SECONDS)
+                out.lines().mapNotNull { l ->
+                    val pid = l.substringBefore('\t').trim().toLongOrNull() ?: return@mapNotNull null
+                    val cmd = l.substringAfter('\t')
+                    if (cmd.contains(dir.absolutePath, ignoreCase = true)) pid to cmd else null
+                }
+            }.getOrDefault(emptyList())
+        }
+        private fun closeHolders(dir: File, why: String) {
+            val found = holders(dir)
+            found.firstOrNull { !it.second.contains("--type=") }?.let { Desk.log('W', "Edge", "closing the browser on ${dir.name} ($why): pid ${it.first}: ${it.second.take(600)}", null) }
+            for ((pid, _) in found) runCatching { ProcessHandle.of(pid).ifPresent { it.destroyForcibly() } }
+            if (found.isNotEmpty()) { val end = System.currentTimeMillis() + 5_000; while (held(dir) && System.currentTimeMillis() < end) Thread.sleep(200) }
+        }
+        /** Browser policies that turn DevTools off (some "debloat" tools set them): logged, they explain a refusal. */
+        @Volatile private var policiesLogged = false
+        private fun policies() {
+            if (policiesLogged || !Desk.isWindows) return
+            policiesLogged = true
+            for (hive in listOf(com.sun.jna.platform.win32.WinReg.HKEY_LOCAL_MACHINE, com.sun.jna.platform.win32.WinReg.HKEY_CURRENT_USER))
+                for (key in listOf("Microsoft\\Edge", "Google\\Chrome", "BraveSoftware\\Brave"))
+                    for (v in listOf("DeveloperToolsAvailability", "RemoteDebuggingAllowed")) runCatching {
+                        val value = com.sun.jna.platform.win32.Advapi32Util.registryGetIntValue(hive, "SOFTWARE\\Policies\\$key", v)
+                        Desk.log('W', "Edge", "policy $key $v = $value", null)
+                    }
+        }
+
+        private fun answers(p: Int) = runCatching { Cdp.http.newCall(Request.Builder().url("http://127.0.0.1:$p/json/version").build()).execute().use { it.isSuccessful } }.getOrDefault(false)
+        /** The port in the profile's DevToolsActivePort file (written by a browser running with remote debugging). */
+        private fun activePort(dir: File, since: Long = 0): Int? = File(dir, "DevToolsActivePort").takeIf { it.isFile && it.lastModified() >= since - 2_000 }
+            ?.let { runCatching { it.readLines().firstOrNull()?.trim()?.toInt() }.getOrNull() }
+
+        /**
+         * A browser still running on [dir] from an earlier Jam (one that closed without it, or a launcher's
+         * hand-over): used as it is. A new one on the same folder would only hand over to it and close.
+         */
+        private fun leftover(profile: String, dir: File): Edge? {
+            val p = activePort(dir) ?: return null
+            if (!answers(p)) return null
+            return Edge(profile, null, p).also { Desk.log('I', "Edge", "$profile: reusing the browser left running (${it.version} on port $p)", null) }
         }
 
         init { Runtime.getRuntime().addShutdownHook(Thread { stopAll() }) }

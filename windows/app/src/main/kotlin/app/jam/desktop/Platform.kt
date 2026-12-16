@@ -110,6 +110,7 @@ object Single {
     fun claim(args: Array<String>) {
         // Started again by the Jam before it (a restart): that one is let finish quitting first.
         System.getenv("JAM_AFTER_PID")?.toLongOrNull()?.let { pid ->
+            Desk.log('I', "Restart", "waiting for the Jam before (pid $pid) to close", null)
             runCatching { ProcessHandle.of(pid).ifPresent { it.onExit().get(15, java.util.concurrent.TimeUnit.SECONDS) } }
             runCatching { portFile.delete() }
         }

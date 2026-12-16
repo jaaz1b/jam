@@ -238,6 +238,7 @@ object Front {
 object Restart {
     fun now() {
         val exe = ProcessHandle.current().info().command().orElse(null)
+        app.jam.desktop.shim.Desk.log('I', "Restart", "starting again: $exe", null)
         val args = ProcessHandle.current().info().arguments().orElse(emptyArray())
         // The new Jam waits for this one to be gone: otherwise it finds this one still running, hands it
         // over and quits, and then this one quits too (nothing left open).
