@@ -41,5 +41,13 @@ object Desk {
         val line = "${java.time.LocalTime.now()} $level/${tag ?: "-"}: ${msg ?: ""}" + (t?.let { "\n" + it.stackTraceToString() } ?: "")
         if (System.getProperty("jam.log.stdout") != null) println(line)
         runCatching { logFile.appendText(line + "\n") }
+        if (!licenceTold && msg?.contains("refuses this account's audio licences") == true) {
+            licenceTold = true
+            app.jam.desktop.shim.Notices.alert("Spotify won't see what Jam plays",
+                "Spotify is refusing audio licences to the browser Jam runs Spotify in on this PC (${app.jam.desktop.web.Edge.runningOrNull(app.jam.desktop.web.Edge.DEFAULT)?.version ?: "a browser"}). " +
+                "Songs still play through your extension, but Spotify, your phone and Discord's Spotify card may show other songs, because Spotify's own player can't follow along.\n\n" +
+                "Installing Google Chrome (or Microsoft Edge itself) usually fixes this: Jam uses it automatically the next time it starts.")
+        }
     }
+    @Volatile private var licenceTold = false
 }

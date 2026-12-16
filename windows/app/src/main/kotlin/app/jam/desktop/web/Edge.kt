@@ -97,7 +97,14 @@ class Edge private constructor(val profile: String, private val process: Process
          */
         private fun dirFor(exe: File, profile: String): File {
             val family = exe.nameWithoutExtension.lowercase()
-            return if (family == "msedge" || family == "chrome") profileDir(profile)
+            val main = profileDir(profile)
+            // The usual folder is the browser's that used it last (or anyone's while it is new): a profile
+            // written by one browser is not given to another (it may refuse it, or ask about it).
+            val owner = runCatching {
+                val raw = File(main, "Last Browser").readBytes()
+                String(raw, if (raw.size > 1 && raw[1] == 0.toByte()) Charsets.UTF_16LE else Charsets.UTF_8).trim('\u0000', ' ', '\r', '\n')
+            }.getOrNull()?.let { File(it).nameWithoutExtension.lowercase() }
+            return if (owner == null || owner == family) main
             else File(Desk.dataDir, "web-$family/" + profile.replace(Regex("[^A-Za-z0-9._-]"), "_"))
         }
         fun profiles(): List<String> = File(Desk.dataDir, "web").listFiles()?.filter { it.isDirectory }?.map { it.name }.orEmpty().ifEmpty { listOf(DEFAULT) }
@@ -149,8 +156,9 @@ class Edge private constructor(val profile: String, private val process: Process
                 "/usr/bin/microsoft-edge", "/usr/bin/microsoft-edge-stable", "/usr/bin/google-chrome",
                 "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/brave-browser",
             ).forEach(::add)
-            val last = runCatching { File(lastFile.readText().trim()) }.getOrNull()?.takeIf { it.isFile }
-            return listOfNotNull(last) + found.filter { it != last }
+            // In this order always: an Edge or Chrome installed later is used again (Spotify gives the
+            // leftover Edge core and the others no audio licences on some PCs).
+            return found.toList()
         }
         private val lastFile get() = File(Desk.dataDir, "browser.txt")
         @Volatile private var told = false
