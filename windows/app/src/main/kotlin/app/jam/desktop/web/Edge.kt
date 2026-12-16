@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
  * windows never show: they are created off screen and taken off the taskbar and Alt+Tab
  * ([HiddenWindows]); what a web view shows is drawn inside Jam's window from the page's screencast.
  */
-class Edge private constructor(val profile: String, private val process: Process?, val port: Int) {
+class Edge private constructor(val profile: String, private val process: Process?, val port: Int, /** The browser it runs (null: not known). */ val exe: File? = null) {
     /** The browser's own process: often not the one started (Edge's launcher starts it and leaves). */
     @Volatile private var realPid: Long = process?.pid() ?: 0L
     val browser: Cdp
@@ -100,10 +100,7 @@ class Edge private constructor(val profile: String, private val process: Process
             val main = profileDir(profile)
             // The usual folder is the browser's that used it last (or anyone's while it is new): a profile
             // written by one browser is not given to another (it may refuse it, or ask about it).
-            val owner = runCatching {
-                val raw = File(main, "Last Browser").readBytes()
-                String(raw, if (raw.size > 1 && raw[1] == 0.toByte()) Charsets.UTF_16LE else Charsets.UTF_8).trim('\u0000', ' ', '\r', '\n')
-            }.getOrNull()?.let { File(it).nameWithoutExtension.lowercase() }
+            val owner = lastBrowserOf(main)?.nameWithoutExtension?.lowercase()
             return if (owner == null || owner == family) main
             else File(Desk.dataDir, "web-$family/" + profile.replace(Regex("[^A-Za-z0-9._-]"), "_"))
         }
@@ -151,16 +148,70 @@ class Edge private constructor(val profile: String, private val process: Process
                 for (exe in listOf("msedge.exe", "chrome.exe", "brave.exe", "vivaldi.exe")) for (hive in listOf(com.sun.jna.platform.win32.WinReg.HKEY_LOCAL_MACHINE, com.sun.jna.platform.win32.WinReg.HKEY_CURRENT_USER)) runCatching {
                     add(com.sun.jna.platform.win32.Advapi32Util.registryGetStringValue(hive, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\$exe", "").trim('"'))
                 }
-                for (root in listOf(pf86, pf)) versioned("$root\\Microsoft\\EdgeWebView\\Application", "msedgewebview2.exe")
             } else listOf(
                 "/usr/bin/microsoft-edge", "/usr/bin/microsoft-edge-stable", "/usr/bin/google-chrome",
                 "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/brave-browser",
             ).forEach(::add)
             // In this order always: an Edge or Chrome installed later is used again (Spotify gives the
             // leftover Edge core and the others no audio licences on some PCs).
-            return found.toList()
+            val bad = unlicensed()
+            return found.filter { it.path.lowercase() !in bad } + found.filter { it.path.lowercase() in bad }
         }
         private val lastFile get() = File(Desk.dataDir, "browser.txt")
+
+        /** The browser that last ran on [dir] (Chromium writes it down), or null. */
+        private fun lastBrowserOf(dir: File): File? = runCatching {
+            val raw = File(dir, "Last Browser").readBytes()
+            String(raw, if (raw.size > 1 && raw[1] == 0.toByte()) Charsets.UTF_16LE else Charsets.UTF_8).trim('\u0000', ' ', '\r', '\n')
+        }.getOrNull()?.takeIf { it.isNotEmpty() }?.let(::File)
+
+        // ---- Spotify's audio licences: a browser Spotify refuses them to is left for the next one.
+        private val unlicensedFile get() = File(Desk.dataDir, "browser-no-licences.txt")
+        private fun unlicensed(): Set<String> = runCatching { unlicensedFile.readLines().map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet() }.getOrDefault(emptySet())
+        private val carryFile get() = File(Desk.dataDir, "carry-cookies.json")
+        @Volatile private var switching = false
+
+        /**
+         * Spotify refused the audio licences to the browser [profile] runs in: it is marked, and when
+         * another browser is on the PC Jam starts again on it, the sign-in carried over (its cookies).
+         * Returns the next browser's name, or null when there is none to try.
+         */
+        fun noLicences(profile: String = DEFAULT): String? {
+            if (switching) return "another browser"
+            val e = running[profile] ?: return null
+            val exe = e.exe ?: runCatching { File(lastFile.readText().trim()) }.getOrNull() ?: return null
+            // Its other versions too (Edge's core keeps two side by side): Spotify answers them alike.
+            val family = exe.absoluteFile.parentFile?.parentFile
+            val bad = unlicensed() + exe.path.lowercase() + all().filter { family != null && it.name.equals(exe.name, true) && it.absoluteFile.parentFile?.parentFile == family }.map { it.path.lowercase() }
+            runCatching { unlicensedFile.writeText(bad.joinToString("\n")) }
+            val next = all().firstOrNull { it.path.lowercase() !in bad && !it.name.startsWith("msedgewebview2", true) } ?: return null
+            switching = true
+            runCatching { carryFile.writeText(e.cookies().toString()) }
+            Desk.log('W', "Edge", "$profile: Spotify refuses audio licences to ${exe.path}: Jam starts again on ${next.path}", null)
+            return when (next.nameWithoutExtension.lowercase()) { "brave" -> "Brave"; "chrome" -> "Google Chrome"; "msedge" -> "Microsoft Edge"; "vivaldi" -> "Vivaldi"; else -> next.nameWithoutExtension }
+        }
+
+        /** Cookies carried over from the browser before (a switch after refused licences): set once. */
+        private fun carryCookies(e: Edge) {
+            val f = carryFile.takeIf { it.isFile } ?: return
+            runCatching {
+                val list = JSONArray(f.readText()); val out = JSONArray()
+                for (i in 0 until list.length()) list.getJSONObject(i).let { c ->
+                    out.put(JSONObject().apply { for (k in listOf("name", "value", "domain", "path", "secure", "httpOnly", "sameSite")) if (c.has(k)) put(k, c.get(k))
+                        c.optDouble("expires", -1.0).takeIf { it > 0 }?.let { put("expires", it) } })
+                }
+                e.setCookies(out)
+                Desk.log('I', "Edge", "${e.profile}: ${out.length()} cookies carried over from the browser before", null)
+            }.onFailure { Desk.log('W', "Edge", "carrying cookies: $it", null) }
+            f.delete()
+        }
+
+        /** Brave keeps Widevine in its own data: the PC's Brave already has it, so it is not downloaded again. */
+        private fun copyWidevine(exe: File, dir: File) {
+            if (!exe.name.startsWith("brave", true) || File(dir, "WidevineCdm").isDirectory) return
+            val mine = File(System.getenv("LOCALAPPDATA").orEmpty(), "BraveSoftware\\Brave-Browser\\User Data\\WidevineCdm")
+            if (mine.isDirectory) runCatching { mine.copyRecursively(File(dir, "WidevineCdm"), overwrite = false) }
+        }
         @Volatile private var told = false
 
         private fun start(profile: String): Edge {
@@ -175,7 +226,7 @@ class Edge private constructor(val profile: String, private val process: Process
             var error: Throwable? = null
             for (exe in list) {
                 val dir = dirFor(exe, profile)
-                try { return launch(exe, profile, dir).also { runCatching { lastFile.writeText(exe.path) } } }
+                try { return launch(exe, profile, dir).also { runCatching { lastFile.writeText(exe.path) }; carryCookies(it) } }
                 catch (t: Throwable) { error = t; Desk.log('W', "Edge", "$profile: ${exe.path} did not start: ${t.message}", null) }
             }
             throw IllegalStateException("no browser on this PC would start: ${error?.message}", error)
@@ -188,7 +239,15 @@ class Edge private constructor(val profile: String, private val process: Process
                 val f = File(dir, "Local State")
                 val o = runCatching { JSONObject(f.readText()) }.getOrDefault(JSONObject())
                 val brave = o.optJSONObject("brave") ?: JSONObject().also { o.put("brave", it) }
-                if (brave.optBoolean("widevine_opted_in")) return
+                if (brave.optBoolean("widevine_opted_in")) return@runCatching
+                brave.put("widevine_opted_in", true)
+                f.writeText(o.toString())
+            }
+            runCatching {
+                val f = File(dir, "Default/Preferences").apply { parentFile.mkdirs() }
+                val o = runCatching { JSONObject(f.readText()) }.getOrDefault(JSONObject())
+                val brave = o.optJSONObject("brave") ?: JSONObject().also { o.put("brave", it) }
+                if (brave.optBoolean("widevine_opted_in")) return@runCatching
                 brave.put("widevine_opted_in", true)
                 f.writeText(o.toString())
             }
@@ -203,7 +262,7 @@ class Edge private constructor(val profile: String, private val process: Process
             // A browser holds the folder and Jam cannot drive it (no DevTools port): closed, or every new
             // browser would only hand over to it and close at once.
             if (held(dir)) { closeHolders(dir, "it holds the folder without a DevTools port"); Thread.sleep(800) }
-            allowWidevine(exe, dir)
+            allowWidevine(exe, dir); copyWidevine(exe, dir)
             val headless = System.getProperty("jam.headless") != null || !Desk.isWindows && System.getenv("DISPLAY").isNullOrEmpty()
             val args = mutableListOf(
                 exe.absolutePath,
@@ -236,7 +295,7 @@ class Edge private constructor(val profile: String, private val process: Process
                 val ports = listOfNotNull(port, activePort(dir, started))
                 ports.firstOrNull(::answers)?.let { p ->
                     HiddenWindows.hide(process)
-                    return Edge(profile, process, p).also { Desk.log('I', "Edge", "$profile: ${it.version} on port $p (${exe.name})", null) }
+                    return Edge(profile, process, p, exe).also { Desk.log('I', "Edge", "$profile: ${it.version} on port $p (${exe.name})", null) }
                 }
                 if (!process.isAlive) {
                     if (gone == 0L) gone = System.currentTimeMillis()
@@ -299,7 +358,11 @@ class Edge private constructor(val profile: String, private val process: Process
         private fun leftover(profile: String, dir: File): Edge? {
             val p = activePort(dir) ?: return null
             if (!answers(p)) return null
-            return Edge(profile, null, p).also { Desk.log('I', "Edge", "$profile: reusing the browser left running (${it.version} on port $p)", null) }
+            val exe = lastBrowserOf(dir)
+            if (exe != null && unlicensed().contains(exe.path.lowercase())) {
+                closeHolders(dir, "Spotify gives it no audio licences"); return null
+            }
+            return Edge(profile, null, p, exe).also { Desk.log('I', "Edge", "$profile: reusing the browser left running (${it.version} on port $p)", null) }
         }
 
         init { Runtime.getRuntime().addShutdownHook(Thread { stopAll() }) }

@@ -43,10 +43,18 @@ object Desk {
         runCatching { logFile.appendText(line + "\n") }
         if (!licenceTold && msg?.contains("refuses this account's audio licences") == true) {
             licenceTold = true
-            app.jam.desktop.shim.Notices.alert("Spotify won't see what Jam plays",
-                "Spotify is refusing audio licences to the browser Jam runs Spotify in on this PC (${app.jam.desktop.web.Edge.runningOrNull(app.jam.desktop.web.Edge.DEFAULT)?.version ?: "a browser"}). " +
-                "Songs still play through your extension, but Spotify, your phone and Discord's Spotify card may show other songs, because Spotify's own player can't follow along.\n\n" +
-                "Installing Google Chrome (or Microsoft Edge itself) usually fixes this: Jam uses it automatically the next time it starts.")
+            // Off the log's lock: the switch reads the browser's cookies.
+            Thread {
+                val next = runCatching { app.jam.desktop.web.Edge.noLicences() }.getOrNull()
+                if (next != null) {
+                    app.jam.desktop.shim.Toasts.show("Spotify refused audio to this browser: Jam moves its Spotify player to $next and starts again", true)
+                    Thread.sleep(2500)
+                    app.jam.desktop.Restart.now()
+                } else app.jam.desktop.shim.Notices.alert("Spotify won't see what Jam plays",
+                    "Spotify is refusing audio licences to every browser Jam can use on this PC. " +
+                    "Songs still play through your extension, but Spotify, your phone and Discord's Spotify card may show other songs, because Spotify's own player can't follow along.\n\n" +
+                    "This can also come from the Spotify account itself (Spotify may limit an account after many failed sign-ins).")
+            }.apply { isDaemon = true }.start()
         }
     }
     @Volatile private var licenceTold = false
