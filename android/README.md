@@ -12,6 +12,16 @@ Apple Music on your phone. Apple Music is not published here.
 Spicetify's patches name the internals of one Spotify version. These go by the values in Apple Music's resources (its
 pink-red, its dark greys, its durations), so they are not tied to one version. Colours written in its code stay Apple's.
 
+## Use it
+
+1. Install [Morphe Manager](https://morphe.software/) and get your own Apple Music APK or split APK.
+2. In Manager: Sources > Add > Remote, then
+   `https://raw.githubusercontent.com/jaaz1b/jam/refs/heads/jam-apple-music/android/patches-bundle.json`
+3. Pick Apple Music, choose the theme in the options of **Jam theme**, patch, install.
+
+A patched app is signed with your key, not Apple's: the original has to be uninstalled first, which removes its downloads.
+Apple Music may refuse to sign in or play when its signature changes. That is not tried yet.
+
 Nothing here touches the subscription, downloads, or copy protection.
 
 **Discord:** [Jam Presence](https://github.com/jaaz1b/jam/releases) does it without changing Apple Music.

@@ -6,7 +6,7 @@ name: Jam for Apple Music (Android patches)
 on:
   push:
     branches: [jam-apple-music]
-    paths: ['android/**', '.github/workflows/jam-apple-music-android.yml']
+    paths: ['android/**', '!android/patches-bundle.json', '!android/README.md', '.github/workflows/jam-apple-music-android.yml']
   workflow_dispatch:
 
 permissions:
