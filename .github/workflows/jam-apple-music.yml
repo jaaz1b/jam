@@ -90,7 +90,7 @@ jobs:
       matrix:
         include:
           - {name: speed, cases: 'speed'}
-          - {name: basics, cases: 'background-launch,safe-mode,ui-inspector,installer'}
+          - {name: basics, cases: 'background-launch,safe-mode,installer,jam-installed'}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
