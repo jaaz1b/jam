@@ -1,0 +1,103 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "id": "skip-list",
+  "name": "Skip list",
+  "version": "1.1.2",
+  "kind": "extension",
+  "author": "Shirowwww",
+  "description": "Never hear a song, album or artist again, like Spicetify's Trash Bin and Auto Skip. Add from the context menu or the playback bar, manage the list from the main menu, optionally skip live versions, remixes and intros, and export or import the list as JSON.",
+  "translations": {
+    "fr": {
+      "name": "Liste d'exclusion",
+      "description": "Ne plus jamais entendre un morceau, un album ou un artiste, comme Trash Bin et Auto Skip sur Spicetify. Ajoutez depuis le menu contextuel ou la barre de lecture, gérez la liste depuis le menu principal, passez au choix les versions live, remix et intros, et exportez ou importez la liste en JSON.",
+      "settings": {
+        "skip-live": "Passer les versions live",
+        "skip-remixes": "Passer les remix",
+        "skip-intros": "Passer les intros, interludes et skits"
+      }
+    },
+    "de": {
+      "name": "Überspringliste",
+      "description": "Einen Titel, ein Album oder einen Künstler nie wieder hören, wie Trash Bin und Auto Skip in Spicetify. Hinzufügen per Kontextmenü oder Wiedergabeleiste, Liste im Hauptmenü verwalten, auf Wunsch Live-Versionen, Remixe und Intros überspringen und die Liste als JSON exportieren oder importieren.",
+      "settings": {
+        "skip-live": "Live-Versionen überspringen",
+        "skip-remixes": "Remixe überspringen",
+        "skip-intros": "Intros, Interludes und Skits überspringen"
+      }
+    },
+    "es": {
+      "name": "Lista de omitidos",
+      "description": "Nunca más escuchar una canción, un álbum o un artista, como Trash Bin y Auto Skip en Spicetify. Añade desde el menú contextual o la barra de reproducción, gestiona la lista en el menú principal, salta versiones en directo, remixes e intros, y exporta o importa la lista en JSON.",
+      "settings": {
+        "skip-live": "Saltar las versiones en directo",
+        "skip-remixes": "Saltar los remixes",
+        "skip-intros": "Saltar intros, interludios y skits"
+      }
+    },
+    "pt": {
+      "name": "Lista de ignorados",
+      "description": "Nunca mais ouvir uma música, um álbum ou um artista, como Trash Bin e Auto Skip no Spicetify. Adicione pelo menu de contexto ou pela barra de reprodução, gerencie a lista pelo menu principal e, se quiser, pule versões ao vivo, remixes e intros, e exporte ou importe a lista em JSON.",
+      "settings": {
+        "skip-live": "Pular versões ao vivo",
+        "skip-remixes": "Pular remixes",
+        "skip-intros": "Pular intros, interlúdios e skits"
+      }
+    },
+    "ru": {
+      "name": "Список пропуска",
+      "description": "Больше никогда не слушать трек, альбом или исполнителя, как Trash Bin и Auto Skip в Spicetify. Добавляйте через контекстное меню или панель воспроизведения, управляйте списком в главном меню, пропускайте концертные версии, ремиксы и интро, экспортируйте и импортируйте список в JSON.",
+      "settings": {
+        "skip-live": "Пропускать концертные версии",
+        "skip-remixes": "Пропускать ремиксы",
+        "skip-intros": "Пропускать интро, интерлюдии и скиты"
+      }
+    },
+    "ja": {
+      "name": "スキップリスト",
+      "description": "Spicetify の Trash Bin と Auto Skip のように、曲・アルバム・アーティストを二度と再生しません。コンテキストメニューや再生バーから追加し、メインメニューでリストを管理できます。ライブ版、リミックス、イントロのスキップも選べ、リストは JSON でエクスポート／インポートできます。",
+      "settings": {
+        "skip-live": "ライブ版をスキップ",
+        "skip-remixes": "リミックスをスキップ",
+        "skip-intros": "イントロ・インタールード・スキットをスキップ"
+      }
+    },
+    "zh": {
+      "name": "跳过列表",
+      "description": "像 Spicetify 的 Trash Bin 和 Auto Skip 一样，不再播放某首歌、某张专辑或某位艺术家。可从右键菜单或播放栏添加，在主菜单中管理列表，还可选择跳过现场版、混音版和前奏，并以 JSON 导出或导入列表。",
+      "settings": {
+        "skip-live": "跳过现场版",
+        "skip-remixes": "跳过混音版",
+        "skip-intros": "跳过前奏、间奏和 skit"
+      }
+    },
+    "it": {
+      "name": "Lista di esclusione",
+      "description": "Non sentire mai più un brano, un album o un artista, come Trash Bin e Auto Skip di Spicetify. Aggiungi dal menu contestuale o dalla barra di riproduzione, gestisci la lista dal menu principale, salta a scelta versioni live, remix e intro, ed esporta o importa la lista in JSON.",
+      "settings": {
+        "skip-live": "Salta le versioni live",
+        "skip-remixes": "Salta i remix",
+        "skip-intros": "Salta intro, interludi e skit"
+      }
+    },
+    "ko": {
+      "name": "건너뛰기 목록",
+      "description": "Spicetify의 Trash Bin과 Auto Skip처럼 곡, 앨범, 아티스트를 다시는 듣지 않습니다. 컨텍스트 메뉴나 재생 바에서 추가하고, 메인 메뉴에서 목록을 관리하며, 원하면 라이브 버전, 리믹스, 인트로를 건너뛰고, 목록을 JSON으로 내보내거나 가져올 수 있습니다.",
+      "settings": {
+        "skip-live": "라이브 버전 건너뛰기",
+        "skip-remixes": "리믹스 건너뛰기",
+        "skip-intros": "인트로, 인터루드, 스킷 건너뛰기"
+      }
+    }
+  },
+  "tags": ["skip", "filter"],
+  "kitApi": "1.0",
+  "minAmpify": "1.3.0",
+  "preview": "preview.jpg",
+  "main": "main.js",
+  "permissions": ["player.read", "player.control", "storage", "ui.menu", "ui.playbar", "ui.popup"],
+  "settings": [
+    {"key": "skip-live", "label": "Skip live versions", "type": "toggle", "default": false},
+    {"key": "skip-remixes", "label": "Skip remixes", "type": "toggle", "default": false},
+    {"key": "skip-intros", "label": "Skip intros, interludes and skits", "type": "toggle", "default": false}
+  ]
+}

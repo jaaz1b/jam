@@ -1,0 +1,169 @@
+/* Greenroom: Apple Music laid out like the most common music player layout. The playback bar runs along the bottom of
+   the window, with the song on the left and the controls in the middle; the sidebar and the pages are rounded dark
+   panels on a black window; cards light up under the pointer.
+
+   The two layouts place the zones with aligned edges (docs/themes/format.md, "Ready-made layouts"); the classes are
+   Ampify's stable names for Apple Music's zones (docs/themes/names.md). Its settings (manifest.json) show in the
+   Ampify card of Apple Music's settings. */
+
+:root {
+    --window-background: #000000;
+    --panel-background: #121212;
+    --panel-radius: var(--setting-panel-radius);
+    --gap: var(--setting-gap);
+    --raised: #1F1F1F;
+    --hover: #2A2A2A;
+    --band-background: #181818;
+    --bar-height: var(--setting-bar-height);
+    --bar-room: calc(var(--setting-bar-height) + var(--setting-gap) * 2);
+}
+
+@import "ampify:floating-panels";
+
+/* ---- Playback bar ------------------------------------------------------------------------------------------------- */
+
+/* The bar-position setting: at the bottom across the window (the default), or at the top as Apple has it. */
+@setting bar-position = Bottom {
+    @import "ampify:bottom-bar";
+
+    /* The now-playing display loses its box: artwork, title and artist sit on the bar. */
+    .lcd {
+        background: transparent;
+        border-width: 0;
+    }
+}
+@setting bar-position = Centred {
+    @import "ampify:bottom-bar";
+    @import "ampify:centre-bar";
+
+    /* The now-playing display loses its box: artwork, title and artist sit on the bar. */
+    .lcd {
+        background: transparent;
+        border-width: 0;
+    }
+}
+
+/* At the default height (72, as in manifest.json) the top bar keeps Apple's own. A height moved off it is written 8
+   less than at the bottom, where the bar holds the song too, and the panels then start below the bar. */
+@setting bar-position = Top {
+    @setting bar-height != 72 {
+        :root {
+            --content-top: calc(var(--setting-bar-height) - 8);
+        }
+
+        .playbar {
+            height: calc(var(--setting-bar-height) - 8);
+        }
+    }
+}
+
+/* The bar-background setting: the bar takes the colours of the playing song's artwork, fading into the window. */
+@setting bar-background = Artwork {
+    .playbar {
+        background: linear-gradient(90deg, var(--art-3, #121212) 0%, #00000000 70%);
+    }
+}
+
+.lcd-artwork-image {
+    corner-radius: 4px;
+}
+
+/* Play: a white disc with a dark icon, slightly larger on hover. */
+.play-button > Grid#Root {
+    background: #FFFFFF;
+    corner-radius: 20px;
+}
+
+/* The icon keeps its size: its FontIcon's box is larger than the glyph and off its centre, so a scale() pushed the
+   glyph towards the bottom right of the disc. */
+.play-button FontIcon {
+    foreground: #000000;
+}
+
+/* The play-button setting: the green accent instead of white, the icon stays black. */
+@setting play-button = Green {
+    .play-button > Grid#Root {
+        background: $AccentFillColorDefaultBrush;
+    }
+}
+
+/* Slightly larger under the pointer, and back, in 120 ms. Ampify versions that cannot animate this button (Apple
+   Music animates it itself) ignore the transition and grow it at once. */
+.play-button {
+    transition: transform 120ms;
+}
+
+.play-button:hover {
+    transform: scale(1.06);
+}
+
+/* Volume: a white bar on a grey track. */
+/* The progress line takes the volume's colours (older Ampify versions leave it to Apple Music). */
+.volume-slider,
+.scrubber {
+    color: #FFFFFF;
+    background: #4D4D4D;
+}
+
+.volume-slider Thumb,
+.scrubber Thumb {
+    background: #FFFFFF;
+}
+
+/* Menus, flyouts and tooltips: solid raised panels, each entry lit under the pointer. */
+.menu,
+.flyout,
+.tooltip {
+    background: #282828;
+}
+
+.menu-item {
+    transition: background 120ms;
+}
+
+.menu-item:hover {
+    background: #3E3E3E;
+}
+
+/* ---- Pages -------------------------------------------------------------------------------------------------------- */
+
+.page-title {
+    font-weight: 800;
+}
+
+/* An album's artist in the green accent, not Apple's blue. */
+.album-artist {
+    color: $AccentTextFillColorPrimaryBrush;
+}
+
+/* Cards: a raised tile behind the artwork and its titles under the pointer. */
+/* The tile under the pointer keeps 8 around the artwork and its titles, so that they never touch its edge.
+   Apple Music sets each card's width: the padding takes the room from the artwork, as on Spotify. */
+.card {
+    padding: 8;
+    corner-radius: 6px;
+    transition: background 180ms;
+}
+
+.card:hover {
+    background: var(--hover);
+}
+
+.artwork {
+    corner-radius: 6px;
+}
+
+/* Track lists: rows light up like the cards. */
+.track-row {
+    corner-radius: 4px;
+    transition: background 120ms;
+}
+
+.track-row:hover {
+    background: var(--raised);
+}
+
+/* An album's or a playlist's Play: the theme's corners. Apple's pill read as an oval beside the round buttons. */
+.album-play-button {
+    corner-radius: calc(var(--panel-radius) * 0.5);
+}

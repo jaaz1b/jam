@@ -1,0 +1,416 @@
+/* Glass: Apple's Liquid Glass on Apple Music. The playing song's artwork fills the window; the sidebar, the pages and a
+   floating capsule for the playback bar are clear panes laid over it, tinted by the artwork's colours, with a bright
+   rim on their top edge where the light catches the glass and a soft one below. Controls are round and lift under the
+   pointer. The panes stay readable: the tint darkens as the glass gets clearer.
+
+   The layouts line the panes up (docs/themes/format.md, "Ready-made layouts"); the classes are Ampify's stable names
+   for Apple Music's zones (docs/themes/names.md). Its settings show in the Marketplace and in Ampify's settings. */
+
+:root {
+    --font-title: "Segoe UI Variable Display";
+    --font-body: "Segoe UI Variable Text";
+    --window-background: #0B0D12;
+    --panel-radius: var(--setting-panel-radius);
+    --gap: var(--setting-gap);
+    --bar-height: 76;
+    --bar-room: calc(84 + var(--setting-gap));
+    --bar-radius: 40;
+    --lcd-radius: 24;
+    --radius-small: calc(var(--setting-panel-radius) * 0.5);
+    /* The pane: the artwork's dark colour behind frosted acrylic, so the music colours the glass. */
+    --glass: acrylic(var(--art-3, #FF141822), var(--setting-frost));
+    /* The rim: a specular light, bright at the top left corner, gone along the middle, back at the bottom right, as
+       light catches the two edges of a pane of glass. */
+    --rim: linear-gradient(135deg, #F2FFFFFF 0%, #66FFFFFF 8%, #14FFFFFF 30%, #0AFFFFFF 55%, #29FFFFFF 80%, #A6FFFFFF 100%);
+    --band-background: #0DFFFFFF;
+}
+
+@import "ampify:floating-panels";
+
+/* With the bar below, the strip under the window's buttons holds Ampify's search field (apple.topbar = search): a little
+   taller than the field and the buttons, so the field has room above it and the panes keep theirs below. */
+@setting bar-position != Top {
+    :root {
+        --caption-room: 48;
+    }
+}
+
+/* The bar-position setting: a capsule over the bottom of the window (the default), or at the top as Apple has it. */
+@setting bar-position = Bottom {
+    @import "ampify:bottom-bar";
+}
+@setting bar-position = Centred {
+    @import "ampify:bottom-bar";
+    @import "ampify:centre-bar";
+}
+
+/* ---- The window: the artwork, behind everything --------------------------------------------------------------------- */
+
+/* The artwork moving behind the glass, as in full screen, is the Artwork colours snippet's moving background: it works
+   under every theme, and Glass's panes blur it further. */
+.window {
+    background: artwork;
+}
+
+/* A dark frost over the whole window, under the panes: the artwork reads as colour, not as a picture, and the
+   window's buttons in the strip above the panes stay readable on a light one. */
+.navigation {
+    backdrop: acrylic(#FF000000, 0.45);
+}
+
+@setting tint = Neutral {
+    :root {
+        --glass: acrylic(#FF14161C, var(--setting-frost));
+    }
+}
+
+/* Liquid glass: a clearer pane than acrylic, what lies behind blurred less and its colours more vivid, with a sheen
+   along its top edge (Ampify's liquid-glass). It eases in when a pane appears. */
+@setting liquid {
+    :root {
+        --glass: liquid-glass(var(--art-3, #FF141822), var(--setting-frost));
+    }
+
+    @setting tint = Neutral {
+        :root {
+            --glass: liquid-glass(#FF14161C, var(--setting-frost));
+        }
+    }
+}
+
+/* ---- Panes ----------------------------------------------------------------------------------------------------------- */
+
+.sidebar,
+.content,
+.lyrics-panel {
+    backdrop: var(--glass);
+    border-color: var(--rim);
+    border-width: 1.5px;
+    box-shadow: 28px;
+}
+
+/* Folded, the column of icons is the sidebar pane; the open pane, hidden behind the pages, keeps no glass, or it shows
+   through them as a ghost panel. */
+@media (max-width: 1324px) {
+    .sidebar-column {
+        backdrop: var(--glass);
+        border-color: var(--rim);
+        border-width: 1.5px;
+    }
+
+    .sidebar {
+        background: transparent;
+        border-width: 0;
+        box-shadow: 0;
+    }
+}
+
+/* The pages stop just above the panel's rim: the tiles of the last row covered its bottom edge. */
+.content-frame {
+    margin: 0 0 3 0;
+}
+
+.search-header,
+.list-header {
+    backdrop: var(--glass);
+}
+
+.app-name {
+    font-role: title;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+/* No side margin: the icons stay on the column's axis, under the menu button. */
+.sidebar-items NavigationViewItem {
+    corner-radius: 12;
+    margin: 2 0;
+    transform-origin: left center;
+    transition: transform 140ms;
+}
+
+@setting hover-grow {
+    .sidebar-items NavigationViewItem:hover {
+        transform: translateX(3px);
+    }
+}
+
+/* ---- The playback bar: a capsule floating over the bottom of the window ------------------------------------------- */
+
+.playbar {
+    backdrop: var(--glass);
+    border-color: var(--rim);
+    border-width: 1.5px;
+    corner-radius: var(--bar-radius);
+    box-shadow: 32px;
+}
+
+@setting bar-position = Bottom {
+    /* The bar starts at the page column: the capsule reaches back under the sidebar, to the same edge as its pane. */
+    .playbar {
+        margin: 0 var(--gap) var(--gap) calc(var(--gap) - 290);
+    }
+
+    .playbar-controls {
+        grid-column: 0;
+        grid-column-span: 4;
+    }
+
+    .playbar-extras {
+        grid-column: 0;
+        grid-column-span: 4;
+    }
+
+    .playbar-toggles {
+        grid-column-span: 2;
+        margin: 0 20 0 0;
+    }
+}
+@setting bar-position = Centred {
+    /* The bar starts at the page column: the capsule reaches back under the sidebar, to the same edge as its pane. */
+    .playbar {
+        margin: 0 var(--gap) var(--gap) calc(var(--gap) - 290);
+    }
+
+    .playbar-controls {
+        grid-column: 0;
+        grid-column-span: 4;
+    }
+
+    .playbar-extras {
+        grid-column: 0;
+        grid-column-span: 4;
+    }
+
+    .playbar-toggles {
+        grid-column-span: 2;
+        margin: 0 20 0 0;
+    }
+}
+
+@media (max-width: 1324px) {
+    @setting bar-position = Bottom {
+        .playbar {
+            margin: 0 var(--gap) var(--gap) calc(var(--gap) - 48);
+        }
+    }
+
+    @setting bar-position = Centred {
+        .playbar {
+            margin: 0 var(--gap) var(--gap) calc(var(--gap) - 48);
+        }
+    }
+}
+
+/* At the top, the capsule sits in Apple's band above the pages, clear of the window's buttons on the right. */
+@setting bar-position = Top {
+    :root {
+        --content-top: calc(64 + var(--gap) * 2);
+    }
+
+    /* Two gaps into the page column, where floating-panels starts the pages: the capsule lines up with them. */
+    .playbar {
+        margin: var(--gap) 150 0 calc(var(--gap) * 2);
+    }
+
+    .caption-buttons-cover {
+        visibility: collapsed;
+    }
+}
+
+
+/* The song sits on the capsule itself: no box, no edge of its own. */
+.lcd {
+    background: transparent;
+    border-width: 0;
+}
+
+.lcd-artwork-image {
+    corner-radius: 12px;
+    box-shadow: 10px;
+}
+
+/* Round controls that lift under the pointer and give a little when pressed, like a drop of glass. */
+.transport AppBarButton,
+.transport ToggleButton,
+.transport Button,
+.playbar-toggles ToggleButton {
+    corner-radius: 50;
+    transform-origin: center;
+    transition: transform 140ms;
+}
+
+/* The toggles are wider than high: a radius of 50 turned their hover into an oval. */
+.playbar-toggles ToggleButton {
+    corner-radius: calc(var(--setting-panel-radius) * 0.3);
+}
+
+@setting hover-grow {
+    .transport AppBarButton:hover,
+    .transport ToggleButton:hover,
+    .transport Button:hover,
+    .playbar-toggles ToggleButton:hover {
+        transform: scale(1.12);
+    }
+}
+
+.transport AppBarButton:active,
+.transport ToggleButton:active,
+.transport Button:active {
+    transform: scale(0.94);
+}
+
+/* Play: a clear disc with a light rim and a white icon. */
+.play-button > Grid#Root {
+    background: linear-gradient(180deg, #4DFFFFFF, #1AFFFFFF);
+    border-color: var(--rim);
+    border-width: 1px;
+    corner-radius: 50;
+}
+
+.play-button {
+    transition: transform 140ms;
+}
+
+.play-button:hover {
+    transform: scale(1.08);
+}
+
+.volume-slider,
+.scrubber {
+    background: #33FFFFFF;
+}
+
+.volume-slider {
+    color: #F2FFFFFF;
+}
+
+/* In the accent, so that a chosen accent (Orange, the artwork's) reaches the line as it reaches the rest. */
+.scrubber {
+    color: $AccentFillColorDefaultBrush;
+}
+
+/* ---- Pages ---------------------------------------------------------------------------------------------------------- */
+
+.content-frame TextBlock {
+    font-family: var(--font-body);
+}
+
+.album-artist {
+    color: var(--art-2, $AccentFillColorDefaultBrush);
+}
+
+.card {
+    corner-radius: 18px;
+    transform-origin: center;
+    transition: transform 180ms;
+}
+
+.card:hover {
+    box-shadow: 22px;
+}
+
+@setting hover-grow {
+    .card:hover {
+        transform: scale(1.03);
+    }
+}
+
+.artwork {
+    corner-radius: 14px;
+}
+
+.track-row {
+    corner-radius: 12px;
+    transition: background 120ms;
+}
+
+.track-row:hover {
+    background: #14FFFFFF;
+}
+
+.list-item {
+    selected-background: #24FFFFFF;
+    selected-hover-background: #2EFFFFFF;
+}
+
+.album-play-button,
+.album-shuffle-button {
+    corner-radius: 18;
+    transform-origin: center;
+    transition: transform 120ms;
+}
+
+/* Play is wider than high: rounded, not a pill, which read as an oval beside the round buttons. */
+.album-play-button {
+    padding: 10 22;
+    corner-radius: calc(var(--setting-panel-radius) * 0.4);
+}
+
+@setting hover-grow {
+    .album-play-button:hover,
+    .album-shuffle-button:hover {
+        transform: scale(1.05);
+    }
+}
+
+/* ---- Menus and the full-screen player --------------------------------------------------------------------------- */
+
+.menu,
+.flyout,
+.tooltip {
+    corner-radius: 16px;
+}
+
+.menu-item {
+    corner-radius: 10px;
+}
+
+.fullscreen-artwork {
+    corner-radius: 24px;
+    box-shadow: 40px;
+}
+
+/* ---- The light scheme -------------------------------------------------------------------------------------------- */
+
+/* White frosted glass, as Apple's light Liquid Glass: the cover's dark colour under the scheme's dark text read badly
+   whatever the song. The artwork still colours the panes through the blur; the frost setting moves the glass between
+   0.71 and 0.92, never so clear that the text sinks. */
+@media (prefers-color-scheme: light) {
+    .navigation {
+        backdrop: acrylic(#FFFFFFFF, 0.35);
+    }
+
+    .content,
+    .lyrics-panel,
+    .search-header,
+    .list-header,
+    .playbar {
+        backdrop: acrylic(#FFF4F8FF, calc(var(--setting-frost) * 0.3 + 0.65));
+    }
+
+    .volume-slider,
+    .scrubber {
+        background: #260E1424;
+    }
+
+    .volume-slider {
+        color: #E60E1424;
+    }
+
+    .play-button > Grid#Root {
+        background: linear-gradient(180deg, #F2FFFFFF, #B3FFFFFF);
+    }
+}
+
+@media (prefers-color-scheme: light) and (min-width: 1325px) {
+    .sidebar {
+        backdrop: acrylic(#FFF4F8FF, calc(var(--setting-frost) * 0.3 + 0.65));
+    }
+}
+
+@media (prefers-color-scheme: light) and (max-width: 1324px) {
+    .sidebar-column {
+        backdrop: acrylic(#FFF4F8FF, calc(var(--setting-frost) * 0.3 + 0.65));
+    }
+}

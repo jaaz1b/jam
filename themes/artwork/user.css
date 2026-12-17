@@ -1,0 +1,174 @@
+/* Artwork: the artwork of the current track fills the whole window, blurred behind dark glass panels that float,
+   like Spicetify's Hazy or Comfy themes. The background changes with each track.
+
+   How it works: `background: artwork` puts the artwork on the window; the floating-panels layout makes the layers
+   above it transparent and lines up the panels; each panel then takes an acrylic, which blurs what is behind it. The
+   playback bar floats too, as a third panel above the pages. */
+
+/* With the art-tint setting, the glass takes the artwork's dark vibrant colour (var(--art-3)), so the panels change
+   colour with each track. Before the first artwork, and with the setting off, they stay near black.
+
+   The accent follows the artwork too ("accent": "artwork" in the manifest), so every accented control, shuffle and
+   repeat included, takes the cover's vibrant colour, until another accent is chosen in Ampify's settings. */
+:root {
+    --tint: #0B0B10;
+}
+
+@setting art-tint {
+    :root {
+        --tint: var(--art-3, #0B0B10);
+    }
+}
+
+:root {
+    --window-background: artwork cover;
+    /* The pages' veil is a setting: a light artwork needs more of it for the lists to stay readable. */
+    --glass: acrylic(var(--tint), 0.74);
+    --glass-light: acrylic(var(--tint), var(--setting-veil));
+    --panel-radius: var(--setting-panel-radius);
+    --gap: var(--setting-gap);
+    /* The bar at the top: 64 high, a gap from the window's top, then a gap before the pages, as every floating panel
+       (floating-panels' --content-top). A fixed 10 there kept "Space around the panels" off that one space. */
+    --band-background: #0FFFFFFF;
+    /* Apple's veil over the bar's artwork under the pointer is opaque: the zoom below ran behind it, unseen. At half
+       strength the picture reads through it, its icon as white as ever. */
+    --artwork-veil: 0.55;
+}
+
+@import "ampify:floating-panels";
+
+.sidebar {
+    backdrop: var(--glass);
+}
+
+/* The pages: lighter glass, so the artwork shows through. */
+.content {
+    backdrop: var(--glass-light);
+}
+
+.search-header,
+.list-header {
+    backdrop: var(--glass-light);
+}
+
+.playbar {
+    backdrop: var(--glass);
+    corner-radius: var(--panel-radius);
+}
+
+/* The bar-position setting. At the top (the default), the bar stops before the window's buttons, so it needs no strip
+   to keep them readable. */
+@setting bar-position = Top {
+    .playbar {
+        margin: var(--gap) 148 0 calc(var(--gap) * 2);
+    }
+
+    .caption-buttons-cover {
+        visibility: collapsed;
+    }
+}
+
+/* At the bottom, a third panel a gap above the window's edge, from the sidebar's edge to the window's right. */
+@setting bar-position = Bottom {
+    :root {
+        --bar-height: 72;
+        --bar-room: calc(72 + var(--setting-gap) * 2);
+    }
+
+    @import "ampify:bottom-bar";
+
+    .playbar {
+        margin: 0 var(--gap) var(--gap) calc(var(--gap) - 290);
+    }
+}
+@setting bar-position = Centred {
+    :root {
+        --bar-height: 72;
+        --bar-room: calc(72 + var(--setting-gap) * 2);
+    }
+
+    @import "ampify:bottom-bar";
+    @import "ampify:centre-bar";
+
+    .playbar {
+        margin: 0 var(--gap) var(--gap) calc(var(--gap) - 290);
+    }
+}
+
+/* Folded at 1324 pixels and less, the page column starts at the column of icons. */
+@media (max-width: 1324px) {
+    @setting bar-position = Bottom {
+        .playbar {
+            margin: 0 var(--gap) var(--gap) calc(var(--gap) - 48);
+        }
+    }
+
+    @setting bar-position = Centred {
+        .playbar {
+            margin: 0 var(--gap) var(--gap) calc(var(--gap) - 48);
+        }
+    }
+}
+
+.playbar-toggles {
+    horizontal-alignment: right;
+    margin: 0 12 0 0;
+}
+
+.lcd {
+    background: #33FFFFFF;
+    corner-radius: 12px;
+}
+
+.lcd-artwork-image {
+    corner-radius: 6px;
+}
+
+/* Under the pointer, the picture zooms in its own frame, smoothly: the display around the artwork cuts what passes
+   its edge, so the artwork cannot grow past its place in the bar. */
+.lcd-artwork-picture {
+    transform-origin: center;
+    transition: transform 160ms;
+}
+
+.lcd-artwork:hover .lcd-artwork-picture {
+    transform: scale(1.1);
+}
+
+.app-name {
+    font-weight: 700;
+}
+
+/* The tile under the pointer keeps 8 around the artwork and its titles, so that they never touch its edge.
+   Apple Music sets each card's width: the padding takes the room from the artwork, as on Spotify. */
+.card {
+    padding: 8;
+    corner-radius: 12px;
+    transition: background 180ms;
+}
+
+.card:hover {
+    background: #1FFFFFFF;
+}
+
+/* Square artwork, as on a record sleeve: only a hint of a corner. */
+.artwork {
+    corner-radius: 4px;
+}
+
+/* Apple's full-screen player (Now Playing): its large artwork takes the panels' corners. */
+.fullscreen-artwork {
+    corner-radius: var(--panel-radius);
+}
+
+/* Folded, the column of icons is the sidebar panel (ampify:floating-panels): it takes the glass. */
+@media (max-width: 1324px) {
+    .sidebar-column {
+        backdrop: var(--glass);
+    }
+}
+
+/* An album's or a playlist's Play: the theme's corners. Apple's pill read as an oval beside the round buttons. */
+.album-play-button {
+    corner-radius: calc(var(--panel-radius) * 0.4);
+}

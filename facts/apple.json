@@ -1,0 +1,31 @@
+{
+  "$comment": "What Ampify knows of Apple Music for Windows. Changes when Apple ships a build. CMake makes apple_facts.hpp of it; the scripts and the tests read it as is.",
+  "package": {
+    "name": "AppleInc.AppleMusicWin",
+    "publisherId": "nzyj5cx40ttqa",
+    "appId": "App",
+    "storeProductId": "9PFHDD62MXS1"
+  },
+  "processes": {
+    "app": "AppleMusic.exe",
+    "agent": "AMPLibraryAgent.exe"
+  },
+  "testedBuilds": [
+    {"version": "1.1540.23042.0"},
+    {"version": "1.1792.39682.0", "note": "Windows bench, 30/10/2026: injection in both processes, export signature recognized"},
+    {"version": "1.1795.14598.0", "note": "15/12/2026: player, lyrics, commands and favourite through the 1.1795 layouts of src/core/amp_abi.hpp"}
+  ],
+  "playerDll": "AVFoundationCF.dll",
+  "requiredPlayerExports": [
+    "AVCFPlayerCopyCurrentItem",
+    "AVCFPlayerItemCopyCurrentStableVariantID",
+    "AVCFPlayerItemCopyTracks",
+    "AVCFPlayerItemTrackCopyAssetTrack",
+    "AVCFPlayerSetVolume"
+  ],
+  "protectedModules": {
+    "$comment": "Modules no hook may touch (FairPlay and device identity), compared without case or extension. src/core/drm_guard.cpp refuses them; the bench checks the logs against the same list.",
+    "names": ["CoreFP", "CoreADI64"],
+    "nameContains": ["FairPlay"]
+  }
+}

@@ -1,0 +1,85 @@
+/* Spinning artwork: the artwork of the playback bar becomes a record that turns, with its grooves and spindle hole.
+   It turns while a song plays and stops where it is in pause, like a turntable. Ampify turns it 30 times a second,
+   and not while Apple Music is hidden or minimized.
+   Change --turn to make it faster or slower, --disc to make the record larger or smaller.
+
+   Apple Music drives the artwork's own transform and refuses one, so the turn goes on the area around it. That area
+   is round, and clips the artwork inside it: a square would sweep its corners around. Its slot is rarely square
+   (54 wide, 40 to 64 high from one theme to the next), so the record takes a size of its own, centred in the slot:
+   stretched, it would be an oval turning around a point off its centre. A theme that sizes the artwork itself (Cosy's
+   bar at the bottom) gives that size in --artwork-size, and the record keeps it. */
+
+:root {
+    --turn: 24s;
+    --disc: var(--artwork-size, 48);
+}
+
+.lcd-artwork {
+    width: var(--disc);
+    height: var(--disc);
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    corner-radius: 999px;
+}
+
+/* On by default; off, the record holds still: a round artwork, like Spicetify's Circular Album Art. */
+@setting turn {
+    .lcd-artwork {
+        animation: spin var(--turn) linear infinite playing;
+    }
+}
+
+/* Apple Music gives the artwork, the area behind it and the grid inside a fixed width of 54, as large as its slot.
+   Left at 54 inside a smaller record, a child that stretches sits against the left edge and the others overflow: the
+   record is no longer round, and it turns around a point off its own centre. They take the record's size too. Round
+   too, so that a theme or a snippet such as Square corners never brings its corners back. */
+.lcd-artwork-image,
+.lcd-placeholder,
+.lcd-artwork-image > AspectRatioGrid {
+    width: var(--disc);
+    height: var(--disc);
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    corner-radius: 999px;
+}
+
+/* The grooves, the rim and the label, over the artwork; off, the cover shows whole in its circle. With no song, the
+   record's label and spindle hole fell across Apple's small note in the middle, which showed cut: the empty record
+   stands alone. */
+@setting grooves {
+    .lcd-artwork::after {
+        content: url("images/record.png") fill;
+    }
+
+    .lcd-placeholder > Image {
+        opacity: 0;
+    }
+}
+
+/* Apple's full-screen player (on by default): its large artwork becomes a record too, with the same turn and
+   grooves. There Apple drives the artwork's own transform as well, so the turn goes on the grid inside it, which holds
+   the cover and its thin edge; the edge goes round with it. */
+@setting fullscreen {
+    .fullscreen-artwork,
+    .fullscreen-artwork > AspectRatioGrid,
+    .fullscreen-artwork > AspectRatioGrid > Border {
+        corner-radius: 999px;
+    }
+
+    @setting turn {
+        .fullscreen-artwork > AspectRatioGrid {
+            animation: spin var(--turn) linear infinite playing;
+        }
+    }
+
+    /* Uniform, not fill: the grid sizes itself on its pictures, and a stretched record made it an oval. */
+    @setting grooves {
+        .fullscreen-artwork > AspectRatioGrid::after {
+            content: url("images/record.png");
+        }
+    }
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}

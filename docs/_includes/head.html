@@ -1,0 +1,52 @@
+{%- assign t = site.data.site[page.lang] -%}
+{%- assign root = t.root -%}
+{%- comment -%} The same page in another language when it has one (the pages of every language's folder), else that
+language's home. {%- endcomment -%}
+{%- assign translated = ",index.html,marketplace.html,themes.html,snippets.html,extensions.html,getting-started.html,create.html" | split: "," -%}
+{%- assign here = page.url | remove_first: root -%}{%- if page.url == root -%}{%- assign here = "" -%}{%- endif -%}
+{%- assign nav = "marketplace,themes,snippets,extensions,create" | split: "," -%}
+<!doctype html>
+<html lang="{{ page.lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.title and page.home != true %}{{ page.title }} · {% endif %}Ampify</title>
+<meta name="description" content="{{ page.description | default: site.description }}">
+<meta property="og:title" content="{{ page.title | default: 'Ampify' }}">
+<meta property="og:description" content="{{ page.description | default: site.description }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ampify">
+<meta property="og:url" content="{{ page.url | absolute_url }}">
+<meta property="og:image" content="{{ '/assets/og.jpg' | absolute_url }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Apple Music on Windows with an Ampify theme">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f0d0e">
+<link rel="icon" href="{{ '/assets/logo.svg' | relative_url }}" type="image/svg+xml">
+<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
+</head>
+<body class="{{ include.kind }}" data-base="{{ '/' | relative_url }}" data-repo="https://github.com/{{ site.repository }}">
+<a class="skip" href="#main">{{ t.skip }}</a>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="{{ root | relative_url }}"><img src="{{ '/assets/logo.svg' | relative_url }}" alt="" width="26" height="26"> Ampify</a>
+    <nav aria-label="Site">
+      {%- for key in nav -%}{%- assign target = root | append: key | append: '.html' -%}
+      <a href="{{ target | relative_url }}"{% if page.url == target %} aria-current="page"{% endif %}>{{ t[key] }}</a>
+      {%- endfor %}
+      <a href="{{ '/documentation.html' | relative_url }}"{% if include.kind == "doc" %} aria-current="page"{% endif %}>{{ t.docs }}</a>
+      <a class="gh" href="https://github.com/{{ site.repository }}">GitHub</a>
+    </nav>
+    <details class="lang">
+      <summary aria-label="{{ t.language }}: {{ t.name }}">{{ t.name }}</summary>
+      <ul>
+      {%- for code in site.data.site.languages -%}{%- if code != page.lang -%}{%- assign l = site.data.site[code] -%}
+        {%- if translated contains here -%}{%- assign target = l.root | append: here -%}{%- else -%}{%- assign target = l.root -%}{%- endif %}
+        <li><a href="{{ target | relative_url }}" hreflang="{{ code }}" lang="{{ code }}">{{ l.name }}</a></li>
+      {%- endif -%}{%- endfor %}
+      </ul>
+    </details>
+  </div>
+</header>

@@ -1,0 +1,808 @@
+# Changelog
+
+## 1.7.3 (2026-12-15)
+
+Dragging the sidebar's edge now keeps up with the pointer, and the player bar at the bottom stays where it is while
+the sidebar changes width.
+
+### Themes
+
+- The player bar of the bottom and centred layouts no longer slides with the sidebar: the artwork and title stay a gap
+  from the window's edge whether the sidebar is dragged wider, narrower, folded or moved to the right. Every theme
+  that puts the bar at the bottom gets this without an update.
+- For theme authors: `window-inset-left` and `window-inset-right` measure a side of an element's margin from the
+  window's edge, when that margin reaches past the element's column. The `--bar-inset` and `--bar-inset-end` variables
+  set the bar's distance from each edge.
+
+### Other
+
+- Dragging the sidebar's edge no longer freezes Apple Music at each step: the pages keep their width while the edge
+  moves and take the new one when it is let go.
+
+## 1.7.2 (2026-12-15)
+
+Themes colour an album's Play button again in Apple Music 1.1795, and a new theme in the Marketplace makes Apple
+Music look like the Mac app.
+
+### Themes
+
+- Cupertino 1.0.0, in the Marketplace: Apple Music as it looks on macOS Tahoe, with a glass sidebar, the player
+  floating in a capsule at the bottom of the pages and red accents, in light and dark. A setting sets the player's
+  width.
+- Fluent 2.2.1: in light mode, an album page stays light and its title readable when the artwork is dark.
+- `.album-play-button` finds the album's Play button again in Apple Music 1.1795, which draws it with another kind of
+  button: themes give it their colours again.
+- `.search-top-result` no longer matches the artist and album tiles below the top results, which put a grey square
+  behind every round artist photo of the Search page.
+
+## 1.7.1 (2026-12-15)
+
+Ampify works again with Apple Music 1.1795 and no longer waits for a release to load in a new Apple Music build, the
+playback speed now changes what you hear, and Ampify's own pages look and move like Apple's Settings.
+
+### Extensions
+
+- Playback speed 1.1.0: the speed you pick is the speed you hear. Before, Apple's player moved its clock at that
+  speed but the sound stayed normal. A new "Keep the pitch" switch, on by default, can be turned off to let the pitch
+  follow the speed, as a record played faster (#20). At a speed other than 1, a song in Dolby Atmos plays its stereo
+  version from the next song on, as with Sing.
+- For extension authors: `player.setRate(rate, { preservesPitch })` chooses whether the pitch follows the speed, and
+  `player.preservesPitch()` says which choice is in effect.
+
+### Other
+
+- Apple Music 1.1795 is supported: its player, lyrics, commands and favourites moved inside the app and left Ampify
+  off (#21).
+- A new Apple Music build no longer leaves Ampify off until a release adds it. Ampify loads in any build whose player
+  still has what it needs, says the build is not tested yet, and safe mode still turns it off after two crashes.
+- The Ampify settings page uses Windows' own tabs, search box and accent buttons. Ampify's pages open with Apple
+  Music's page transitions and take the header of Apple's Settings, so nothing jumps between the two (#23, #24, #25,
+  thanks to TetraXE).
+- `state.txt` stays whole when the launcher, the kernel and the command line write it at the same time: a Now
+  Playing panel you removed no longer comes back after a start of Apple Music (#22, thanks to TetraXE).
+
+## 1.7.0 (2026-12-13)
+
+Sing runs faster on NVIDIA graphics cards, Fluent can keep Apple Music's own layout on the window's Mica, and after an
+update Ampify shows what the new version changed.
+
+### Extensions
+
+- Sing 1.1.0: on a PC with an NVIDIA card, Studio gets an Engine row: Auto, DirectML, CUDA and TensorRT. CUDA (about
+  1.6 GB) and TensorRT (about 510 MB more) download the first time you pick them, each file checked against a pinned
+  size and SHA-256, and TensorRT then spends about two minutes preparing each model for your card, once. Auto, the
+  default, takes the fastest engine already downloaded and never downloads anything itself. An engine that can't be
+  downloaded or won't load hands over to the next one, and the popup says so; it also shows which engine runs and how
+  long it takes per window. On an RTX 4070, TensorRT runs the precise model about twice as fast as DirectML (#19).
+
+### Themes
+
+- Fluent 2.2.0: "Rail and pages" gets a third choice, Apple layout. It keeps Apple Music's own look, bar at the top
+  and no cards or margins, and lays only the pages on the window's Mica, like Windows' Media Player (#18).
+
+### Command line
+
+- `ampify sing install cuda` and `ampify sing install tensorrt` download the engines ahead of time. `ampify sing
+  status` lists them, says which engine Auto picks for each model, and which one runs now with its time per window.
+
+### Other
+
+- After an update, a panel lists what the new version changed, once; Settings > Ampify > Advanced > What's new opens
+  it again. Settings that came since your previous version, and Marketplace elements that joined the catalog since you
+  last opened it, carry a "New" tag until you open them.
+
+## 1.6.10 (2026-12-11)
+
+AutoMix stops calling mixes off on PCs where its second player slowly drifts from Apple's, the playing song can be
+dragged onto a playlist, and Fluent can lay its pages on the window's Mica.
+
+### Extensions
+
+- AutoMix: on some PCs (a laptop on its own sound chip), the second player's copy of the song slowly slid away from
+  Apple's sound, by a frame every few seconds. Nothing of it can be heard, but the check took it for a copy gone
+  wrong and called most mixes off as "drifted". AutoMix now follows the slide while the copy is not heard, and the
+  log says by how many frames (#15).
+
+### Themes
+
+- Fluent 2.1.0: a new "Rail and pages" setting. Cards keeps the sidebar and the pages on their own layer, as before;
+  Window material lays them straight on the window's Mica (or Mica Alt, or Acrylic), one surface from edge to edge.
+  The play bar and the lyrics panel keep their frosted card (#18).
+
+### Other
+
+- Drag the playing song from the player's cover or title onto a playlist in the sidebar to add it there, as you would
+  a row of a list.
+
+## 1.6.9 (2026-12-08)
+
+AutoMix now mixes when Apple Music started playing before Ampify loaded and on 48 kHz outputs, the Song panel opens
+the album and the artist, and the sidebar can be made wider and its playlists put in your own order.
+
+### Extensions
+
+- AutoMix: when Apple Music had already created its player before Ampify loaded (a session restored at start, or
+  playback started within the first seconds), AutoMix only found it after a pause or a skip, and songs left to play
+  on were never mixed, with nothing in the log. Ampify now also finds that player at the next song change and mixes
+  from there on; the volume leveler follows it too
+  (#17).
+- AutoMix: on a sound output at 48 or 44.1 kHz, the check that the second player plays exactly Apple's sound came out
+  6 dB worse than at 96 kHz, and good mixes of bright, loud songs were called off as "drifted". The check now weighs
+  the same at every rate (#15).
+- AutoMix: a mix whose copy of the song is not confirmed is now called off before Apple's player is told to switch,
+  so the song plays to its own end instead of being faded out early (#15).
+- AutoMix 1.4.2: on slow songs, a mix could start 25 to 40 s before the end and skip a last chorus, because the
+  planner counted back in bars (eight bars are half a minute at 60 bpm). It now also counts in seconds. A mix decided
+  before Apple's player had loaded the next song, and that guessed it would play in Dolby Atmos, is decided again once
+  the song is loaded.
+- AutoMix 1.4.1: a song imported from your own files has no entry in Apple's catalog, and Ampify cannot mix into it.
+  AutoMix no longer asks the catalog about such songs nor plans a mix into one, and says so once in its log.
+- Playback guard 1.0.3: when Apple Music's window stops answering, the song's position stops too. The guard took that
+  for a stuck song and sent previous and next to a frozen window; it now waits until the window answers again.
+- Last.fm scrobbler 1.0.2: a play with no artist or title (a file with no tags) is no longer kept, where Last.fm
+  refused it every five minutes and held back every later play.
+- `Ampify.player.state()` gains `interfaceStalledMs`: how long Apple Music's window has not answered, 0 when it does.
+- Song panel 1.5.0: the song's title opens its album, the artist's name (at the top and on the artist's card) opens
+  the artist's page, and "Show in the list" scrolls the playlist or album on screen to the song.
+- Discord presence 1.1.0: a button of your own, with the label and the link you choose, next to or in place of the
+  Apple Music and song.link buttons.
+- `Ampify.ui.goTo("album" | "artist" | "song")` opens the album or the artist of the song playing, or scrolls the list
+  on screen to its row. A `text` element takes an `onClick` and becomes a link.
+
+### Other
+
+- The library sidebar can be made wider or narrower: drag its right edge (180 to 480 pixels); a double click gives
+  Apple's width back. Kept in `apple.sidebarWidth`.
+- The playlists under Playlists in the sidebar can be put in an order of your own, on the Order page of Ampify's
+  settings (`apple.order.playlists`); Apple Music only lists them by name.
+- `apple.libraryStatus = always` shows on every song row whether it is in your library (a mark) or not (+), where
+  Apple shows it only under the pointer: on an artist's page, the songs you already have stand out.
+- The album part of the play bar's display now opens the album's page, also for a song played from a playlist, where
+  it showed the song in the playlist.
+- Less work while music plays: Sing's state, read four times a second by the interface, no longer opens its files every
+  two seconds, and `Ampify.storage` checks a value without building it.
+
+## 1.6.8 (2026-12-05)
+
+AutoMix keeps what it learns about a song, Chinese and Japanese lyrics lose the glow on every character, and a first
+remote for HomePods and Apple TVs arrives.
+
+### Extensions
+
+- AirPlay remote (new, preview): a remote for a HomePod or an Apple TV on the local network, from a button of the
+  playback bar. It shows what the device plays and sends play, pause, previous, next and volume. An Apple TV pairs
+  once with the PIN it shows; a HomePod needs no pairing. Built from pyatv's description of the protocol and not yet
+  tried on a device. Extensions get it as `Ampify.airplay` (permission `airplay.control`) (#6).
+- AutoMix: a song's analysis is now kept on disk once Apple's catalog has sent it, so the songs heard before mix
+  without a network, or when the catalog is slow to answer (#15).
+- AutoMix: when a mix is called off, the song fades out over its last second and a half and the next one starts from
+  its beginning, instead of jumping into the middle of the next song at the point the mix had planned (#15).
+
+### Lyrics
+
+- Word-by-word lyrics: Apple Music makes a word sung long grow and glow, letter by letter. In Chinese and Japanese,
+  where each character is a word, every character got it. A new setting, "Glow on long words" (Settings > Ampify > Player,
+  `apple.lyricsEmphasis`), keeps the glow except on Chinese and Japanese lines by default, or keeps it everywhere, or
+  turns it off (#16).
+
+### For developers
+
+- `Ampify.cache`: JSON values kept across runs in their own files, 32 MB per element, the least used dropped first,
+  with the `storage` permission.
+
+### Other
+
+- The install script explains what to do when Smart App Control blocks Ampify.
+
+## 1.6.7 (2026-12-01)
+
+AutoMix no longer stops the music for a moment when it calls a mix off.
+
+### Extensions
+
+- AutoMix: when the copy of the song it mixes from could not be checked right before a mix, AutoMix called the mix
+  off and gave Apple's player back the end of the song. Apple's player answers that with a tenth of a second of
+  silence, heard as the music stopping in the middle of the song. Apple's player now simply goes to the next song at
+  the planned point, without the mix. Seeking, skipping or changing the queue still takes that switch back.
+- AutoMix: Apple sometimes takes the old song out of the queue a second after the switch, instead of moving on by
+  itself. AutoMix took that for a change of the queue and cut the mix short. It now knows it is the switch.
+
+## 1.6.6 (2026-11-30)
+
+A steadier first word in word-by-word lyrics, and AutoMix keeps its mix when the second player loses its place.
+
+### Extensions
+
+- AutoMix: when the second player moved to a new stream while a mix waited, the deck stopped checking its copy of the
+  song and called the mix off, so Apple played on alone. It now finds its place again before the mix. When a copy
+  still cannot be checked, the log says why, so that a report shows the cause.
+
+### Other
+
+- Word-by-word lyrics: a line's first word sung long ("You, you, you", "With|out") no longer drops at the end of its
+  emphasis. Apple was already lifting it when Ampify took the line, and both lifts added up.
+
+## 1.6.5 (2026-11-30)
+
+Ampify does less while nobody looks at Apple Music, every theme went through a round of small fixes, and two
+defaults change: word-by-word lyrics get the iPhone's soft edge, and a click on an album opens its track list in place.
+
+### Extensions
+
+- Sing: turned on while the next song was already loaded in Dolby Atmos, it could leave that song silent after a skip,
+  its lyrics running ahead. Sing now waits for that song before asking Apple for stereo.
+- AutoMix: in the full-screen player, the "Mixing" label stayed for a moment where the line was when a song with
+  lyrics followed one without, or the other way round. It now moves with the line, sits halfway between the line and
+  the buttons, and shows at once after a change of theme, where it could take up to a minute. On a light theme, the
+  light that crosses the word no longer washes it out.
+- Song panel: with the theme's background, the text and the cards follow the theme. Paper light showed white text on
+  its cream panel.
+- For developers: the `lyrics` component takes the theme's text colour when it is given none, as texts do, instead of
+  white.
+
+### Themes
+
+- Cinema: with the bar centred, its capsule no longer runs over the sidebar's icons in a narrower window, and the song
+  in it gets a little more room.
+- Centred bar, every theme: the artist's line runs to the end of the song's display. It stopped where the title does,
+  which cut names such as "Don Toliver — G" well short of the edge.
+- On a light accent (Cinema, Palettes), the Lyrics and Up Next buttons show a dark icon while on, instead of a white
+  one that vanished.
+- Album colours on a light theme: the play bar is light glass over the moving background, and the display's glow is a
+  light tint. Paper light's artist line nearly disappeared in the grey.
+- Full-screen player: repeat, while on, takes the theme's accent, made readable on the player. Under Paper light it
+  looked dimmer than shuffle switched off.
+
+### Other
+
+- New defaults, for settings never changed: word-by-word lyrics light up with the soft edge of the iPhone app, and a
+  click on an album of the library opens its track list right in the grid. Settings already chosen stay as they are.
+- Ampify's buttons in the play bar come back out of "···" as soon as there is room again. After a narrow moment (a
+  theme loading, the window resized), they could stay folded at any width.
+- With the window minimized, hidden in the notification area or covered, the karaoke lyrics, the top bar's layout, the
+  AutoMix label and the accent check stop, and catch up as soon as the window shows again. The lyrics used to search
+  the window for their view every second while a song played in the background.
+- A kit without a `snippets` folder reloaded its theme four times a second. Fixed.
+- A new song's artwork colours apply without writing the whole theme to the log again, and a colour Apple refuses is
+  no longer tried on every pass.
+- The freeze log (`apple.watchdog`) writes a minute's summary only when the window waited 0.1 s or more.
+
+## 1.6.4 (2026-11-29)
+
+Double clicks on a song land on that song even right after the mouse wheel.
+
+### Other
+
+- Lists and pages: a press stops a list still gliding from the mouse wheel. Apple eases each turn of the wheel over a
+  few tenths of a second, and a double click begun meanwhile played nothing, or the song that slid under the pointer,
+  often the one above.
+
+## 1.6.3 (2026-11-29)
+
+A plain or pure black background for the full-screen player, steadier emphasised words in the lyrics, and a safer
+start to AutoMix's mixes.
+
+### Extensions
+
+- AutoMix: a mix only starts on a copy of the song that matches what Apple plays closely; a looser one is searched
+  again, then the mix is skipped and Apple plays on as usual, instead of risking a mix at the wrong level.
+
+### Themes
+
+- New: Full-screen background. Apple's full-screen player on pure black, which leaves the pixels of an OLED screen
+  off, on dark grey, on a dark colour of the song's artwork, or on a colour of your own, instead of its moving
+  artwork.
+
+### Other
+
+- Word-by-word lyrics, soft edge: a long word Apple emphasises (it grows and glows) settles back in its line without
+  dropping a few pixels once the emphasis ends.
+
+## 1.6.2 (2026-11-26)
+
+Animated covers play in the play bar and the full-screen player, the spinning record turns in full screen too, and
+the soft edge of word-by-word lyrics now looks like the iPhone app.
+
+### Extensions
+
+- New: Animated cover. The album's animated cover, which Apple only shows on album pages, plays over the artwork of
+  the play bar, the full-screen player and the mini player, with a switch for each place. It is drawn like a picture,
+  so it keeps the artwork's rounded corners and turns with Spinning artwork. A video Windows cannot play leaves the
+  still cover in place.
+- Mini player: the animated cover moved to the Animated cover extension. If you had it on, turn on Animated cover.
+
+### Themes
+
+- Spinning artwork: the full-screen player's artwork turns too, with the same grooves and settings, and a new setting
+  leaves the full-screen player alone.
+
+### Other
+
+- Word-by-word lyrics, soft edge: the next word stays dark until it is sung, and each word rises over about a second
+  from its start, as on the iPhone, instead of Apple's quick, stepped lift.
+- Word-by-word lyrics: lines Apple writes from right to left, such as Arabic, no longer light up backwards.
+
+## 1.6.1 (2026-11-24)
+
+Dolby Atmos songs start at the right volume, the song panel tells more about the sound, and a docked panel no longer
+cuts off a playlist's buttons.
+
+### Extensions
+
+- Song panel: "The sound" card can also give the energy, danceability, acoustic and vocal shares and the loudness of
+  the song, each fact with its own switch in the extension's settings, in two columns that line up. A song Apple
+  gives no tempo for gets one from its beats.
+
+### Other
+
+- Side panels: Apple's sidebar folds to its icons while a panel takes its column in a narrower window, as it does for
+  Apple's own lyrics pane, so a playlist's buttons are no longer cut off.
+- Atmos leveler: a Dolby Atmos song heard for the first time no longer starts loud and then fades for two minutes. It
+  keeps the gain it starts at, or goes down if it is louder than most, and gets its own level from the next play.
+- Atmos leveler: a Dolby Atmos song that follows a stereo one no longer starts with a loud burst. Windows plays the
+  first moment of a new Atmos stream too loud, and Ampify's fade now covers it from the very first sound.
+
+## 1.6.0 (2026-11-24)
+
+AutoMix (beta) mixes like a DJ, songs play faster or slower, Queue flow orders what comes next so each song leads into
+the next, the song panel tells the tempo, key and mood of the song playing, and Apple's mini player gets Ampify too.
+
+### Extensions
+
+- New: Playback speed. A play bar button sets Apple's player from half to double speed, with a slider and presets,
+  keeping the pitch. The speed holds across pauses and songs until it is set back to normal.
+- New: Queue flow. A play bar button sorts the songs to come so that each one leads into the next, from Apple's own
+  analysis of every song: close tempos, keys that sit together, no jump in energy or loudness. A second click puts the
+  queue back as it was.
+- New: Explicit or clean. Plays one version of the songs Apple has in both, explicit or clean, and skips the other one
+  when it comes up. Songs Apple marks neither way always play.
+- Song panel: a "The sound" card gives the tempo, key and mood of the song playing, from Apple's own analysis.
+- New in the Marketplace: Play history, every song played on this PC, stations such as Discovery included, which Apple
+  Music keeps no history of.
+- New: Mini player. A shortcut (Ctrl+Shift+Alt+M by default) opens and closes Apple's mini player from any program, its
+  window can be see-through (down to 50 %), a star beside the song makes it a favourite, and the album's animated
+  cover, which Apple only shows on album pages, plays over its artwork (#12). Off by default: turn it on in the
+  Marketplace.
+- New snippet: Minimal mini player. A compact window, down to the song, whose progress line and buttons show over it
+  under the pointer; and the title, times, volume, lyrics and Up Next buttons or Apple's moving background hidden,
+  one switch each. Themes get the same window with `--mini-window: compact`.
+- A snippet's `:root` variables that Ampify reads (`--panel-radius`, `--artwork-veil`) now reach it: Corners' square
+  corners reach the panels of extensions.
+- The Hi-Res Lossless badge shows in the mini player too (#12), and a play bar button an extension shows in Apple's
+  full-screen player (`player: true`, as Sing does) shows in the mini player as well, right of the song.
+- `Ampify.ui.miniPlayer` opens, closes or toggles Apple's mini player and asks things of its window (see the extension
+  API), and themes reach its parts by name (`.mini-artwork`, `.mini-title`, `.mini-controls`... in the theme names).
+- Ampify's tray icon has a "Mini player" entry.
+- AutoMix mixes more like a DJ, with fewer fades. Each pair of songs draws its own way from one to the next, the same
+  every time that pair plays: the next song in stabs on its beats until it drops, a drop under a bridge without bass,
+  the crossover (the next song rising to full over two beats), or the current song's last bar rolled faster and faster
+  into the next song's drop, darkening and ringing on as an echo over it while the next song creeps in, thin, under
+  its half beats (half a bar, on half beats, for a slow song). When that last bar is sung or already fading out, the
+  roll takes one up to eight bars earlier, even before a song's own fade-out if it cuts no singing. Songs whose keys
+  clash are never heard both in full.
+- An echo out goes as a roll does: the next song creeps in, thin, over the current song's last two bars (the last one
+  for a slow song) while the current one darkens, bass and all; on the bar the current song stops into an echo heard
+  over the next song's drop, its repeats on that song's beats. A song that ends on a hit goes into the next one with
+  a one-second crossfade under its last ring instead of a cut. A crossfade into a quiet intro lands the next song's
+  drop where the current song has faded out, instead of leaving seconds of near silence, and a next song much louder
+  than the soft end it follows comes in muffled and rises over a second and a half.
+- While AutoMix mixes, the part played of the progress line glows and "Mixing" shows under it, a light passing over
+  the word, as Apple Music does on the iPhone. It comes a few seconds before the song changes, so the old song's line
+  shows it as the new one's does. It shows in every play bar layout and in the full-screen player; where the bar
+  holds the song's display, or has no room under its line, the word takes the artist line's place.
+- AutoMix stays out while Apple's player plays faster or slower than normal.
+- AutoMix is marked as a beta in the Marketplace: it mixes most pairs of songs well and is still getting better.
+- `Ampify.player.setRate(rate)` and `rate()` set and read Apple's player speed, `Ampify.music.analysis(ids)` gives
+  Apple's audio analysis of catalog songs (tempo, key, loudness, energy, mood), `queue.move(id, beforeId)` moves an
+  entry still to come, and `state().track` gives `catalogId` and `contentRating` (see the extension API).
+- A slider writes its value with the decimal comma of the language (1,25 in French).
+- The Marketplace fits its cards in French: Details is an icon beside the settings one, and the state an element's
+  button already says (on, off) is no longer written beside it.
+
+### Other
+
+- Word-by-word lyrics can light up with a soft edge, as the iPhone app draws them (#5): in Ampify's settings, set
+  "Word-by-word lyrics" to "Smooth, soft edge". The crisp edge stays the default. A paused line now keeps the edge
+  it had instead of going back to Apple's steps until the next line.
+- At another speed, Ampify's clock of the song follows the player: the lyrics it fills and the position extensions
+  read no longer fall behind and jump each second.
+
+## 1.5.9 (2026-11-24)
+
+Hi-Res Lossless songs say so again, the romaji of Korean and Japanese lyrics fill smoothly in a narrow window too, the
+Marketplace search keeps every letter you type, and AMPLibraryAgent no longer crashes at startup on some PCs.
+
+### Extensions
+
+- New: Hi-Res Lossless badge (#12). Apple Music for Windows calls every lossless song "Lossless", even a 24-bit
+  192 kHz one. With this extension on, a song above 48 kHz says "Hi-Res Lossless" (in Apple's own words for each
+  language) in the badge under its title, in the flyout that badge opens and to screen readers, with "HR" after
+  Apple's Lossless mark. Other songs keep Apple's badge. It is off by default: turn it on in the Marketplace.
+- `Ampify.player.state().track` gives `sampleRate` and `bitDepth` (0 when unknown), and
+  `Ampify.ui.playbar.audioBadge({ label, icon })` changes what Apple's audio badge says (see the extension API).
+- The search box of the Marketplace, and any text field of an extension, no longer drops letters, jumps to the start
+  or loses the focus while you type (#12).
+
+### Other
+
+- Romaji filled word by word in a narrow lyrics pane too: there Apple Music draws them in a layer of their own, which
+  Ampify did not look into, so they kept Apple's stepped fill (#5).
+- AMPLibraryAgent could crash while Ampify started in it, when Windows freed an audio codec at that very moment.
+
+## 1.5.8 (2026-11-22)
+
+AutoMix no longer plays the end of a song too loud, calls off fewer mixes and can mix a song up to its last half
+second. An album can open in its own colours, the album panel is easier to use, the romaji of Japanese lyrics fill
+word by word, and Sing says when the graphics card is too slow for Studio.
+
+### Extensions
+
+- AutoMix no longer plays the end of a song too loud (#10). Two causes are fixed:
+  - When its search for Apple's sound took long, the second player's copy of the song could go on air before it was
+    compared with what Apple played, so a copy found at the wrong spot could start the mix at the wrong level. The
+    mix now starts only on a copy measured to match, and is skipped otherwise: Apple plays on as usual.
+  - Just before a mix, the second player could move to another version of the song, at a higher sample rate, and
+    open a new sound stream that Ampify took for Apple's. That song then played as decoded, at full volume, until the
+    mix ended: 19 dB over the music with Apple Music's volume at 20 %. A new stream now counts as Apple's only when the
+    switch to the next song is due, and one the mix cannot use is kept silent and ends the mix.
+- AutoMix calls off fewer mixes:
+  - Its two players resample a song from slightly different points, so its copy of the song can lie up to half a
+    sample from Apple's. On bright songs that looked like a wrong copy, and the mix was called off. AutoMix now also
+    looks for Apple's sound between samples, and compares the two below 2.5 kHz.
+  - Apple's player sometimes stops answering for up to half a second, often right at the switch to the next song. A
+    switch delayed that way was taken for a failed one; AutoMix now waits until the song is half a second past its
+    end. The mix also gets its volumes ahead of time, so it stays in step through such a pause.
+  - Apple Music sometimes moves its queue on by itself right at the switch. AutoMix took that for a skip, stopped the
+    mix and started the next song from its beginning. It now counts as the switch.
+  - A mix into a song that is not in Apple Music's catalog, such as a local file, cut the current song seconds before
+    its end, because Apple plays those songs with another player. AutoMix no longer plans one.
+- A mix had to end at least three seconds before the end of the current song, so the last seconds of a song that
+  stops dead were never part of one. It can now run to less than half a second from the end.
+- On the beat, the next song lands on its point more often. One late switch, or a next song that starts with a moment
+  of silence, no longer shifts the timing of the mixes after it. When the switch still comes a few milliseconds late
+  in a mix where the current song is sped up or slowed down, that song is moved back into step over a second, at the
+  same pitch.
+- Sing: on a graphics card that takes longer than the model allows for each window, the singer's voice came back for
+  a moment every second, in karaoke and in vocals-only mode alike (#9). Sing now times the model and, when it keeps
+  falling behind, plays Light instead and says so: "Studio is too slow on this PC, Light plays instead". Studio is
+  tried again when it is picked again or when the other model is chosen.
+- `Ampify.audio.sing` gives the new reason `too-slow` (see the extension API).
+
+### Other
+
+- An album can open in its own colours (#7). "Click on an album" has a third choice, "Shows its tracks, in the album's
+  colours": the panel takes the cover's most common colour as its background and, for its text, one of the cover's
+  colours that reads on it, or black or white, as iTunes 11 did.
+- The album panel of Library > Albums scrolls with the mouse wheel, shows a speaker on the song that plays, names a
+  compilation after its album artist, and opens in one click on a tile that is partly out of view (#7). A right-click
+  on one of its tracks offers Play, Play Next, Play Later and Open album.
+- With Show Pronunciation, the romaji under Japanese lyrics fill smoothly with the words they spell, instead of the
+  whole line falling back to Apple's stepped fill (#5).
+- The accent colour now reaches the focus line of the search box and other text boxes (#11).
+
+## 1.5.7 (2026-11-19)
+
+Word-by-word lyrics keep to the song again: the fill no longer steps back, and it takes over at once when the lyrics
+panel opens.
+
+- Apple Music gives the song's position about once a second, and Ampify read each value a little late, by a delay that
+  drifted and then fell back. Each fall moved the word-by-word fill back by up to a quarter of a second, every few
+  seconds, while Apple's words rose ahead of it. Ampify now keeps counting through a value read late: the fill stays
+  within about 50 ms of Apple's timing and never steps back.
+- Closing and reopening the lyrics panel left Apple's own fill on screen for up to 15 seconds before Ampify's took
+  over. It now takes over within a second or two.
+- Each line of the lyrics is matched by the start time Apple gives it, so two lines of the same length in a row are
+  never mixed up.
+
+## 1.5.6 (2026-11-19)
+
+Sing can now keep the singer alone, its button is in the full-screen player, and a change of volume is heard at once.
+
+- Sing 1.0.2 has a Vocals only switch beside Karaoke: the music goes and the singer stays, in Light and in Studio, with
+  a slider for how much of the music is left.
+- Sing's button is also in Apple Music's full-screen player now, just before the lyrics button, and it lights up while
+  Sing is on. A popup opened from there shows over the player.
+- With Sing's Studio on, a change of Apple Music's volume took about 3 s to be heard, the time Studio holds the sound
+  back. It is now heard at once.
+- In the full-screen player, skipping several songs quickly could leave the lyrics with no line above the one being
+  sung, until the player was opened again. The lines before the sung one now always show, as set in "Lyrics lines
+  above".
+- Extensions: `playbar.addButton({ player: true })` also shows a button in the full-screen player, and
+  `Ampify.audio.sing.set()` takes a `music` level beside `voice` (`voice: 1, music: 0` keeps the singer alone).
+
+## 1.5.5 (2026-11-18)
+
+AutoMix can now leave a song on an echo, on its own ending or on a looped bar, its fades keep time again, and two bugs
+are fixed.
+
+- AutoMix 1.2.0 has new ways to go from one song to the next, picked from Apple's analysis of the two songs:
+  - An echo out, for songs with a beat that cannot share a tempo: the current song thins out over its last bar, its
+    last beat goes into an echo, and the next song lands on the bar while the echo rings on over its first bars.
+  - Natural endings: a song that stops on a hit, or lets its last note die away, is heard to its very end, and the
+    next one comes in after a breath (a short one after a hit, into a song that starts strong), with the silences
+    between them cut short.
+  - Bar looping: a song that stops on a hit and shares the next one's tempo can loop one of its last bars, one its
+    singer is not on, while the next song comes in on the beat, rather than mixing over its last lines.
+  - Filters: in a mix on the beat or a crossfade, the next song comes in muffled and opens up while the current one
+    thins out.
+- AutoMix's fades no longer fall behind. AutoMix changes the volumes about every 10 ms and each change takes 20 ms to
+  arrive, but each one waited for the one before it to finish. A fade over a bar therefore played slower than planned,
+  and what came after it, such as the swap into the next song, came up to 1.3 s late, off the bar. Each change now
+  starts from wherever the previous one has got to.
+- With Sing's Studio on, the end of a mix could stop dead, and that missing end came back at the start of the next
+  mix. Studio plays everything 2.8 s late, and AutoMix's second player, which carries the old song, stopped at the end
+  of that song before those 2.8 s were heard. It is now paused there instead, which keeps its sound going. A skip, a
+  pause or a seek during a mix now lets go of what Studio still holds of the old song at once.
+- Closing Apple Music twice within a few seconds of opening it no longer turns Ampify off at the next start. Safe mode
+  counted every launch that ended before its 8-second health check as a failure; a normal close now clears the count,
+  since a crash or a hang never gets there.
+- Extensions: an AutoMix plan can cut from one song to the next, filter both songs, throw an echo and loop a bar
+  (`echo`, `loop`, keys of seven numbers); `Ampify.automix.state().features` says what the kernel takes.
+
+## 1.5.4 (2026-11-18)
+
+Two crashes when Apple Music closes are fixed.
+
+- Apple Music could crash as it closed. When it exits, Apple Music shuts its interface down first, then runs the work
+  still waiting on its interface thread, and a timer of Ampify's top bar asked the closed window for its content
+  there. Ampify now sees the interface end and leaves it alone from that moment, for every timer and queued task.
+- With Sing's voice model loaded, AMPLibraryAgent.exe crashed each time Apple Music closed. Nothing was lost, but
+  Windows recorded a crash every time. Sing no longer frees the model while the process ends.
+
+## 1.5.3 (2026-11-18)
+
+Word-by-word lyrics now fill smoothly, a click on an album of your library can open its tracks right in the grid as
+iTunes did, and two bugs are fixed.
+
+- Smooth word-by-word lyrics (#5). Apple Music moves the fill of a word in small steps and leaves the end of a word
+  dark until the next one starts. Ampify now lights each word at the screen's pace as it is sung, whole by its end, in
+  the side panel, the full-screen player and the mini player. It is on by default; Ampify's settings, Player >
+  Word-by-word lyrics (`apple.lyricsFill`), give Apple's own fill back. A line Ampify cannot match to the song keeps
+  Apple's fill.
+- Album track lists in the library grid (#7). With Ampify's settings, Window > Click on an album > Shows its tracks
+  (`apple.albumClick`, off by default), a click on an album in Library > Albums or Library > Recently Added opens a
+  panel under its row and slides the rows below down: the cover, Play, Shuffle, Open album, and the tracks in one or
+  two columns, with a heading per disc for an album of several. A double-click on a track, or a click on its number,
+  plays the album from there. Escape or a second click closes it.
+- The mini player no longer shows a black bar with the window title once a theme is applied (#8).
+- Apple Music no longer crashes while it closes after it was minimized.
+- Extensions: `Ampify.library.tracks()` gives each track its `trackNumber`, `discNumber` and `albumId`.
+
+## 1.5.2 (2026-11-17)
+
+Sing works on your own song files, its Light quality is rebuilt, and AutoMix can mix songs that have a Dolby Atmos
+version.
+
+- Sing on local files. Apple Music plays the songs of your library files with a player of its own, not the one it
+  uses for streaming, so Sing did not see a skip or a pause there: Studio could go silent, or play the last seconds of
+  the previous song over the next one. Ampify now follows that player too. A skip drops what Studio held, and playing
+  again after a pause goes on from the same spot. The time Apple Music shows for a local song is not yet held back by
+  Studio's delay, as it is for streaming.
+- Sing's Light quality is rebuilt. It used to keep each channel minus their middle, which put the two sides out of
+  phase and left the music hollow. It now turns each frequency down by how alike the two channels are, with a delay
+  of 5.8 ms, and leaves mono songs alone. On 46 clips of the MUSDB18 test set, the voice left drops from -9.4 to
+  -15.8 dB and the music comes out much cleaner (its SDR goes from 1.0 to 6.3 dB).
+- AutoMix 1.1.0 can mix songs that have a Dolby Atmos version: its new "Mix Dolby Atmos songs in stereo" setting, off
+  by default, asks Apple Music for their stereo version while AutoMix is on. A song already playing in Dolby Atmos is
+  never switched under way. Extensions get the same through `Ampify.automix.preferStereo(want)`.
+
+## 1.5.1 (2026-11-17)
+
+Sing's Studio gains a precise voice model, keeps up with pauses and skips, runs on far less of the processor, and
+AutoMix mixes with it on.
+
+- Sing and AutoMix see Apple's player again after Apple Music starts. When it opens, Apple Music restores the last
+  session and often makes its player before Ampify is in: pauses and skips then went unseen, so Sing played the end of
+  the previous song after a skip and AutoMix planned nothing. Ampify now finds the player by the first command Apple
+  sends it.
+- Sing's Studio quality works out only the part of each window that is new, which takes about a sixth of the processor
+  time it took (20 ms instead of 125 ms per pass on a recent PC), and the model now gets 0.5 s of margin instead of
+  0.3 s. It runs the model once when it loads it, so the first song does not wait for it.
+- Studio and pauses: playing again goes on from where the sound stopped, at once, with no second of silence and no jump
+  back of the position. A skip, a move in the song, or a song at another sample rate no longer lets a moment of an
+  older song through, and the last second of a song is heard when nothing follows it.
+- Sing no longer silences Apple Music on Dolby Atmos songs. To get a stereo stream it switched the song playing to its
+  stereo version, and Apple Music does that badly: the song went on in silence with its position running three to
+  four times too fast, song after song, until something else was played. Sing now asks for stereo versions only
+  where no Atmos song is under way: when Apple Music starts playing, or while a stereo song plays. A song already in
+  Dolby Atmos stays so, and Sing waits for the next stereo one. Turned off, Sing gives Dolby Atmos back at once.
+- AutoMix mixes with Studio on. Both songs of a mix are held back alike, and the second player plays on until the end
+  of the old song's fade has been heard. Before, AutoMix stood aside, or Sing dropped to Light mid-mix and gave the old
+  song its voice back. With Sing on, songs that have a Dolby Atmos version are mixed too, since they play in stereo.
+- Sing's Light quality takes away what both channels share between 150 Hz and 12 kHz. Measured on two songs split by
+  Studio, about 5 dB less of the voice is left and the music changes less; a sound on one side alone keeps half its
+  level in that band.
+- Studio leaves the graphics card when it has not been used for two minutes, and the journal says when the model ran
+  late and let the voice through. The journal's memory lines say how much of a process is in RAM: the graphics
+  card's memory Studio uses counts in the private bytes Windows reports, never in RAM.
+- Sing 1.0.1 saves its slider once it rests, not at each step.
+- The lyrics blur keeps the songwriter credits at the end of a song sharp.
+- Studio's voice model is now the same Voc_FT with its weights in float16: it runs in 36 ms instead of 61 per pass on
+  the graphics card, its download weighs 33 MB instead of 67 (58 MB in all for Studio), and its output differs from
+  the original's by about -58 dB. Studio's files are fetched once more after the update.
+- Sing's popup is clearer: a karaoke switch, a status line with a dot (a ring while it gets ready, a bar while it
+  downloads, the reason in colour when Sing cannot run), the voice in per cent, a line saying what each quality does,
+  and the size of Studio's first download. Extensions get the same per cent: sliders take a `unit`, and
+  `Ampify.audio.sing.state()` says whether Studio's files are `installed` and their `downloadSize`.
+- Studio offers a second voice model, Precise: Kim's Mel-Band RoFormer, chosen under Studio in Sing's popup.
+  Measured on ten MUSDB18 songs as Sing streams them, it leaves about 0.9 dB less of the voice than the standard
+  model (11.1 dB against 10.3). It holds the sound back 2.8 s instead of 1.3, runs in about 57 ms per second of music
+  on a recent graphics card, uses about 1.6 GB of its memory and downloads 465 MB once. It was exported again for DirectML,
+  where the published export gave wrong vocals, and runs three times faster than it. The standard model stays the
+  default; `Ampify.audio.sing.set` takes a `model`, and `ampify sing install` and `status` take `standard` or
+  `precise`. Each part of Studio's files is now checked on its own, so a second model downloads only its model.
+- Studio's Fourier transforms run about three times faster (a transform of 7680 points made of three of 1280, where
+  the generic one went through a slow factor of 15), and Sing checks once a second whether the song is in Dolby
+  Atmos, where it read every track's format ten times a second. Sing's own thread now takes about 5 % of one core.
+- Apple Music's window thread no longer wakes in a loop while a step of Ampify is under a millisecond away, which
+  cost about 1 % of a core with the music paused.
+- The tempo the analysis reports is worked out twice a second instead of twenty times, and the Dolby Atmos check no
+  longer allocates 64 KB each time it runs.
+
+## 1.5.0 (2026-11-16)
+
+Sing turns the singer's voice down, Apple Music's own lyrics are word by word again, and AutoMix's beat mixes stay on
+the beat.
+
+- Sing, in the Marketplace: the singer's voice turned down, as Apple Music Sing does on the iPhone. A microphone
+  button in the playback bar opens a switch, a slider for how much of the voice stays, and two qualities. Light takes
+  the centre of the stereo image out in the voice's band, at once. Studio separates the voice on the graphics card
+  with UVR's MDX-Net Voc_FT model, whose files (about 92 MB) download the first time: the sound is held back 1.3 s and
+  Apple's position, lyrics included, is moved back as much, so both stay on what is heard. The music stops for that
+  long when Studio starts, after a move in the song and when playback resumes; a pause is silent at once. A song
+  playing in Dolby Atmos is switched to its stereo version while Sing is on and back to Dolby Atmos after (Apple Music
+  reloads it each time). Elements get the same through `Ampify.audio.sing`, and `ampify sing` installs, checks or
+  removes the files.
+- Atmos leveler: turning it off and on again kept only the songs measured in between, and forgot every other level.
+- AutoMix tells a song playing in Dolby Atmos again: the description of its format ran past what Ampify read.
+- Playback guard 1.0.2: leaves a song alone for 10 s after Sing changes, while Apple Music reloads it.
+- AutoMix and Sing see a move made with Apple's progress bar: Apple seeks there through a function Ampify did not
+  follow.
+- Apple Music's own lyrics are word by word again with Ampify on: Ampify asked Apple's player for a lyrics source that
+  does not exist, and Apple then kept the line-by-line lyrics for its own panel (#5). Ampify's lyrics, the Song
+  panel's karaoke and `player.lyrics()` now get the word times too, from the song's start.
+- AutoMix 1.0.2: a mix on the beat takes its speed from the very bars it mixes, and is planned only when every beat
+  of one song falls within 25 ms of one of the other's, from Apple's beat grids. Before, the speed came from the
+  tempo near the end of one song and the start of the other: over 2,337 mixes planned between chart songs, the beats
+  drifted up to 34 ms apart in half of them and past 227 ms in one in ten. A pair that cannot keep together swaps on
+  a bar instead.
+- Fluent 2.0.4: the lyrics and Up Next panel, which Apple lays over the page, is frosted with the bar's tint, so the
+  page no longer reads through the lines.
+- Album colors 1.2.3: with a light scheme, the moving background's glass and the wash under an album's header are
+  light, so their dark text reads (the page went dark under dark text).
+- The Marketplace reads `catalog-1.5.json`, and passes over an element meant for a later Ampify instead of refusing
+  the whole catalog: Ampify 1.4.1 would have shown none over Sing's new permission, so it keeps reading a catalog of
+  what it can install.
+- Play history, a new example app: every song played on this PC once it has played for 10 seconds, newest first and
+  grouped by day, stations such as Discovery included, which Apple Music keeps no history for.
+
+## 1.4.1 (2026-11-13)
+
+The accent colour you pick now reaches every button, and the Song panel's lyrics stop catching the wheel by accident.
+
+- The repeat button, the dot under shuffle, Ampify's entry in the sidebar and the Song panel's button take the
+  chosen accent, and follow it when it changes, instead of staying in Apple Music's blue.
+- The Song panel's lyrics scroll with the wheel only once the pointer has rested on them for a second: before that,
+  the wheel scrolls the panel, so passing over the lyrics no longer moves them.
+- A setting's slider shows and saves 0.329 instead of 0.32900000000000007.
+- The full-screen player's full-screen button really fills the screen, over the taskbar.
+- With Lyrics style's blur, word-by-word lyrics light the whole sung line again, not only its last row.
+
+## 1.4.0 (2026-11-13)
+
+AutoMix, steadier lyrics, and an Ampify that does less while nothing changes.
+
+- AutoMix, in the Marketplace: each song flows into the next. It reads Apple's analysis of both songs and mixes on
+  the beat when the tempos are close, swaps on a bar or crossfades when they are not. Albums in order, classical music
+  and "repeat one" keep Apple's gapless playback, and Dolby Atmos songs are left alone. It is young, and the mixes
+  will keep getting better. Extensions can plan their own with `Ampify.automix`.
+- Lyrics in the full-screen player no longer settle a line too low before each new line, and the Song panel lights a
+  whole line at once, as Apple's own pane does.
+- The settings page orders the entries Ampify, its apps and the extensions add to the sidebar, as it already did for
+  Apple's entries and the playback bar's buttons.
+- Now Playing, Time on hover, the Song panel and AutoMix now come from the Marketplace and update from it, like every
+  other element. Now Playing and Time on hover are installed and on at the first start; the copies you have stay.
+- Time on hover works with the centred playback bar.
+- AutoMix and Time on hover have a picture in the Marketplace.
+- Themes and settings are read again only when something changes, instead of every three seconds, and nothing is
+  redrawn while Apple Music's window is covered.
+
+## 1.3.4 (2026-11-11)
+
+Lyrics that glide from line to line, a full-screen button in the player, more room for the song on the playback bar,
+and your own order for the sidebar and the playback bar's buttons.
+
+- Full-screen lyrics move with Apple's own smooth scroll, the credits no longer overlap the last lines, and the lyrics'
+  menu button stays sharp under Lyrics style's blur.
+- The full-screen player has a full-screen button next to its close button.
+- "Song on the playback bar" (Look tab) gives the song a quarter or a half more of the bar, under every theme.
+- An Order group on the Look tab: drag the sidebar's entries or the playback bar's buttons into your own order.
+- A theme's `sidebar.json` works again with Apple Music 1.1792.
+
+## 1.3.3 (2026-11-11)
+
+The playback bar's place back in the settings, a finished progress line under the buttons, and a moving background for
+every theme.
+
+- The playback bar's place is on the Look tab, under the theme it overrides.
+- The moving background is the song's artwork as soft fields of colour drifting behind the pages, under every theme.
+- Under the buttons, the progress line shows the elapsed time and the song's length at its ends, as Spotify does.
+- With a number of lyrics lines around the sung one, the sung line stands in the middle of the full-screen player.
+- A theme can set `"accent": "artwork"`; Artwork uses it, and Cinema puts its progress line under the buttons.
+- Ampify's timers stop while Apple Music is minimised, hidden or on another desktop.
+
+## 1.3.2 (2026-11-11)
+
+- The song panel docks again in narrow windows (1.3.1 could leave it over the pages).
+- Volume percentage sits next to the volume button (`beside: "volume"` for extension buttons).
+- New stable name `.audio-formats`, and Declutter's quality badges setting hides that whole row.
+
+## 1.3.1 (2026-11-10)
+
+- The sidebar that opens under the pointer slides shut instead of snapping.
+- A theme's colours reach the song's title and artist in the playback bar.
+- Small fixes to the panels' column and to the times above a thick progress line.
+
+## 1.3.0 (2026-11-10)
+
+A new installer, a settings page in tabs, fewer snippets with more settings each, and one place for the playback bar
+under every theme.
+
+- Install and updates: an installer and an uninstaller with a window of their own, `ampify uninstall`, update
+  offers in a notification, and Marketplace elements that update themselves once a day.
+- Settings: five tabs and a search box that finds any setting, each element's settings folded under its name.
+- Marketplace: a picture on every card, Install turns the element on, and a Developers tab for the examples.
+- Playback bar: one setting places it for every theme, at the top, the bottom or centred under the buttons.
+- Themes: Fluent rebuilt on Windows 11's materials, liquid glass for Glass, Apple's mini player themed too, colour
+  filters (`filter`, `tint()`, `duotone()`), and the `:checked`, `:selected` and `:disabled` states. Ember joins
+  Artwork; High contrast is gone.
+- Snippets: merged into fewer, richer ones (Corners, Lyrics style, Progress line, Sidebar style, Declutter, Artwork
+  colours), your choices carried over. New: Artwork filters and an equalizer in four shapes.
+- Extensions: new Time on hover, A-B loop marks on the progress line, new building blocks (checkbox, progress,
+  spinner, divider), a smoother Song panel, and song pages in Listening stats.
+- Choose how many lyrics lines show around the sung one in the full-screen player.
+- Ampify speaks Italian and Korean too, ten languages in all.
+
+## 1.2.1 (2026-11-07)
+
+The stable release of the 1.2.0 work. Ampify now loads in every build of an Apple Music version it was tested on.
+
+## 1.2.0 (2026-11-07)
+
+A top bar, grouped settings, more of Spicetify's API, and many fixes to the sidebar and the panels.
+
+- Settings: a top bar with Apple's search and a back arrow; settings grouped under headings, with search, reset,
+  export and import.
+- Reliability: a freeze log, a fix for a stuck library agent (error 9039), skipping proxy detection, IPv4 first
+  for songs stuck at 0:00, and warnings about programs known to crash Apple Music.
+- Themes: Cosy, Fluent and Ember; a centred playback bar layout; "Follows the artwork" accent; `move-to`,
+  `:current` for the sung lyrics line, `@media` for light and dark; new snippets such as Progress mascot, Lyrics
+  spotlight and Compact sidebar.
+- Extensions: the Song panel, Bookmarks, A-B loop, Copy link; grids, tabs, menus and lyrics nodes; much more of
+  Spicetify's API (progress events, mute, clipboard, popups).
+- The hover sidebar can be pinned, works on the right (Mirror) and from the keyboard.
+- Titles cut with "…" scroll under the pointer, and the full-screen player's cover is sharp on large screens.
+
+## 1.1.1 (2026-11-05)
+
+- Shuffle takes the theme's accent while on, and the progress line reaches a rounded display's corner.
+- The full-screen player in a window can be dragged, snaps with Windows' layouts and gives the main window back where
+  it was.
+
+## 1.1.0 (2026-11-04)
+
+- Extensions can read and set shuffle, repeat and the volume, add submenus and lit buttons, and be written in
+  TypeScript or JSX.
+- Themes get `overflow`, `clip-path`, `:playing`, animated backgrounds and names for the lyrics.
+- `ampify devtools pick` names the element under the pointer.
+
+## 1.0.0 (2026-11-04)
+
+The first release of Ampify: themes, extensions and a Marketplace for the official Apple Music app on Windows.
+
+- Nine themes and 21 schemes, applied at once, plus snippets to stack on any theme.
+- Discord presence, Last.fm scrobbling, a sleep timer, global shortcuts, a skip list, listening stats and new releases.
+- Now Playing, an Atmos leveler and a playback guard, shipped with Ampify.
+- A Marketplace inside Apple Music, the `ampify` command line, eight languages, and a one-line install without
+  administrator rights.
+- Nothing is written into Apple Music's package and copy protection is never touched.

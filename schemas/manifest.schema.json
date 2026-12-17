@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Manifest of an extension, theme, app or snippet",
+  "description": "The manifest.json file at the root of the item's folder. The rules specific to each kind (required main file, folder name, files present) are checked by tools/validate.py. See docs/extensions/manifest.md.",
+  "type": "object",
+  "required": ["id", "name", "version", "kind", "author", "description", "kitApi"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,39}$",
+      "description": "Stable id, in lowercase. Must be the folder name."
+    },
+    "name": {"type": "string", "minLength": 1, "maxLength": 60},
+    "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+    "kind": {"$ref": "#/$defs/kind"},
+    "author": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$",
+      "description": "GitHub login of the author."
+    },
+    "description": {"type": "string", "minLength": 1, "maxLength": 300},
+    "translations": {"$ref": "#/$defs/translations"},
+    "kitApi": {"$ref": "#/$defs/kitApi"},
+    "homepage": {"$ref": "#/$defs/https"},
+    "license": {"type": "string", "minLength": 1, "maxLength": 64},
+    "main": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\.js$",
+      "description": "Main script, at the root of the folder. Required for an extension and an app."
+    },
+    "type": {
+      "enum": ["script", "module"],
+      "description": "How main is run: classic script (default) or ES module, which can import the .js and .mjs files of its folder with a relative path."
+    },
+    "colors": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\.ini$",
+      "description": "File of the color schemes, for a theme."
+    },
+    "defaultScheme": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,32}$",
+      "description": "Name of the colors.ini section used by default."
+    },
+    "playbar": {
+      "enum": ["top", "bottom", "centred"],
+      "description": "For a theme: where the playback bar goes while the setting apple.playbar leaves it to the theme. Top when missing."
+    },
+    "accent": {
+      "enum": ["artwork"],
+      "description": "For a theme: artwork makes its accent follow the song playing while theme.accent leaves the accent to the theme. Missing: the accent of its colors.ini. Ampify 1.3.3 and later."
+    },
+    "minAmpify": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "The oldest Ampify release this version runs on, like 1.3.0. The catalog lists it for that release and later only: an older Ampify keeps the version it had."
+    },
+    "resources": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\.xaml$",
+      "description": "XAML resource dictionary, for a theme or a snippet."
+    },
+    "icon": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\.svg$",
+      "description": "SVG icon for the sidebar, for an app."
+    },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 5,
+      "description": "Short lowercase words (dark, layout, glass, lyrics...) that the Marketplace shows on the card.",
+      "items": {"$ref": "#/$defs/tag"}
+    },
+    "preview": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\\.(png|jpg|jpeg)$",
+      "description": "Preview image for the Marketplace, at the root of the folder. 2 MB at most."
+    },
+    "settings": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "description": "Settings of an extension or a theme, shown in the Ampify card of Apple Music's settings. An extension reads them with Ampify.config.get(key); a theme's user.css with var(--setting-<key>) and @setting blocks.",
+      "items": {"$ref": "#/$defs/setting"}
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 32,
+      "items": {"$ref": "#/$defs/permission"}
+    },
+    "processes": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "maxItems": 2,
+      "description": "Process where the item runs: ui (AppleMusic.exe), engine (AMPLibraryAgent.exe). ui only by default.",
+      "items": {"enum": ["ui", "engine"]}
+    },
+    "appVersions": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 16,
+      "description": "Apple Music versions the item is tested on. The kernel also applies its own list.",
+      "items": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"}
+    }
+  },
+  "$defs": {
+    "kind": {"enum": ["extension", "theme", "app", "snippet"]},
+    "translations": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Name and description in the languages Ampify speaks (fr, de, es, pt, ru, ja, zh, it, ko). Shown instead of the English ones when Windows is in that language.",
+      "properties": {
+        "fr": {"$ref": "#/$defs/translation"},
+        "de": {"$ref": "#/$defs/translation"},
+        "es": {"$ref": "#/$defs/translation"},
+        "pt": {"$ref": "#/$defs/translation"},
+        "ru": {"$ref": "#/$defs/translation"},
+        "ja": {"$ref": "#/$defs/translation"},
+        "zh": {"$ref": "#/$defs/translation"},
+        "it": {"$ref": "#/$defs/translation"},
+        "ko": {"$ref": "#/$defs/translation"}
+      }
+    },
+    "translation": {
+      "type": "object",
+      "required": ["name", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 60},
+        "description": {"type": "string", "minLength": 1, "maxLength": 300},
+        "settings": {"type": "object", "description": "The label of each declared setting, by its key.", "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 60}},
+        "options": {"type": "object", "description": "The text of each option of a choice setting, by its stored value.", "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 60}},
+        "groups": {"type": "object", "description": "The heading of each group of settings, by its name.", "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 40}},
+        "settingDescriptions": {"type": "object", "description": "The description of each setting, by its key.", "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 200}}
+      }
+    },
+    "setting": {
+      "type": "object",
+      "required": ["key", "label", "type", "default"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"},
+        "label": {"type": "string", "minLength": 1, "maxLength": 60},
+        "type": {"enum": ["toggle", "choice", "text", "number"]},
+        "default": {"description": "true or false for a toggle, one of the options for a choice, a text, or a number."},
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1, "maxLength": 40}
+        },
+        "min": {"type": "number"},
+        "max": {"type": "number"},
+        "group": {"type": "string", "minLength": 1, "maxLength": 40, "description": "Heading the setting sits under in the card. Settings with the same group share it."},
+        "description": {"type": "string", "minLength": 1, "maxLength": 200, "description": "One line shown under the label."},
+        "playbar": {"type": "object", "additionalProperties": {"enum": ["top", "bottom", "centred"]}, "description": "For a theme's choice: where the playback bar goes while the choice holds one of these options, in place of the manifest's playbar. The user's own place (apple.playbar) still wins."}
+      }
+    },
+    "kitApi": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+$"},
+    "tag": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,19}$"},
+    "https": {"type": "string", "pattern": "^https://[^\\s]+$", "maxLength": 512},
+    "permission": {
+      "type": "string",
+      "pattern": "^(airplay\\.control|player\\.read|player\\.control|audio\\.analyze|audio\\.gain|audio\\.eq|audio\\.mix|audio\\.sing|storage|notifications|ipc\\.discord|midi\\.input|library\\.read|library\\.write|services\\.read|ui\\.keyboard|ui\\.topbar|ui\\.playbar|ui\\.sidebar|ui\\.menu|ui\\.popup|ui\\.fullscreen|ui\\.panel|ui\\.page|ui\\.window|ui\\.tray|fs\\.output|kit\\.manage|clipboard\\.read|clipboard\\.write|network:[a-z0-9.-]{1,253})$"
+    }
+  }
+}
