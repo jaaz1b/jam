@@ -50,7 +50,8 @@ jobs:
           gh release download -R MorpheApp/morphe-desktop v2.7.0 -p '*all.jar' -O morphe.jar || gh release download -R MorpheApp/morphe-cli v2.7.0 -p '*all.jar' -O morphe.jar
           bundle=$(ls android/patches/build/libs/*.mpp | head -1)
           java -jar morphe.jar list-patches --patches "$bundle" --with-options || true
-          java -jar morphe.jar patch -p "$bundle" -e "Jam" -e "Jam theme" -Otheme=Nord -e "Quicker animations" -Opercent=25 -o patched.apk sample.apk
+          java -jar morphe.jar patch -p "$bundle" -e "Jam" -e "Jam theme" -Otheme=Nord -e "Quicker animations" -Opercent=25 -o patched.apk sample.apk 2>&1 | tee patch.txt
+          grep -q 'Add to Playlist: asks' patch.txt || { unzip -p sample.apk classes.dex > sample.dex; "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"/dexdump -d sample.dex | grep -A40 'addToPlaylist:()V' | head -60; exit 1; }
           aapt2=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2
           "$aapt2" dump resources patched.apk | tee resources.txt | grep -A3 -E 'color/|integer/'
           "$aapt2" dump xmltree --file res/anim/fade_in.xml patched.apk | tee anim.txt

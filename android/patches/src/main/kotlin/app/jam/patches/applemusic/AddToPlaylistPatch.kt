@@ -25,8 +25,9 @@ private fun secondAnswer(code: List<Instruction>, asked: String): Int? {
             val call = code[index - 1].takeIf { it.opcode == Opcode.INVOKE_STATIC }?.reference as? MethodReference ?: continue
             if (code[index].opcode != Opcode.MOVE_RESULT || call.returnType != "Z" || call.parameterTypes.isNotEmpty()) continue
             val answer = (code[index] as OneRegisterInstruction).registerA
-            if (code[index + 1].opcode == Opcode.IF_NEZ && code[index + 2].opcode == Opcode.IF_EQZ &&
-                (code[index + 2] as OneRegisterInstruction).registerA == answer) return index
+            // The two answers are then looked at, with nothing between but constants the compiler moved up.
+            val looks = code.drop(index + 1).filterNot { it.opcode.name.startsWith("const", ignoreCase = true) }.take(2)
+            if (looks.map { it.opcode } == listOf(Opcode.IF_NEZ, Opcode.IF_EQZ) && (looks[1] as OneRegisterInstruction).registerA == answer) return index
         }
     }
     return null
