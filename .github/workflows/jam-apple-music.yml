@@ -6,7 +6,7 @@ name: Jam for Apple Music
 on:
   push:
     branches: [jam-apple-music]
-    paths-ignore: ['docs/**', 'knowledge/**', 'README.md', 'android/**']
+    paths-ignore: ['docs/**', 'knowledge/**', 'README.md', 'android/**', '.github/workflows/jam-apple-music-android.yml']
   workflow_dispatch:
 
 permissions:
@@ -90,7 +90,7 @@ jobs:
       matrix:
         include:
           - {name: speed, cases: 'speed'}
-          - {name: basics, cases: 'background-launch,safe-mode,ui-inspector'}
+          - {name: basics, cases: 'background-launch,safe-mode,ui-inspector,installer'}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5

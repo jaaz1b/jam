@@ -10,6 +10,8 @@ The files are not code-signed, so SmartScreen warns about them.
 
 **Uninstall:** Windows Settings > Apps > Jam for Apple Music. Apple Music's own files are never changed.
 
+**Android:** see [android/](android).
+
 ## What makes it quicker
 
 | Setting (Jam > Speed) | What it does |
@@ -36,7 +38,7 @@ Based on [Ampify](https://github.com/Shirowwww/ampify) 1.7.3 by Shirowwww, under
 
 Required Notice: Copyright (c) 2026 Shirowwww (https://github.com/Shirowwww/ampify)
 
-This branch stands alone: none of Jam's GPL code is in it. The internal names (`ampify_kernel.dll`, the `Ampify` object of
+The Windows program stands alone: none of Jam's GPL code is in it. [android/](android) is a separate work, under GPL-3.0. The internal names (`ampify_kernel.dll`, the `Ampify` object of
 the extensions) stay Ampify's. Not affiliated with Apple or Ampify.
 
 Taken out of what ships: the Marketplace, the self-update, AutoMix, Sing, AirPlay and the other extensions. Added:

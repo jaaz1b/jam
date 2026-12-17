@@ -17,17 +17,17 @@ function Invoke-KitProgram {
 Register-Case -Id 'installer' -Title 'Install, uninstall keeping and purging data, refusal while Apple Music is open' -Requires 'kit:release' -Action {
     param($Ctx)
 
-    $setup = Join-Path $script:BenchKitRoot 'release\ampify_setup.exe'
+    $setup = Join-Path $script:BenchKitRoot 'release\jam_setup.exe'
 
-    $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Ampify'
-    $installedSetup = Join-Path $installDir 'ampify_setup.exe'
+    $installDir = Join-Path $env:LOCALAPPDATA 'Programs\JamMusic'
+    $installedSetup = Join-Path $installDir 'jam_setup.exe'
     $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Apple Music with Ampify.lnk'
-    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Ampify'
+    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\JamForAppleMusic'
     $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
     $launcherFile = Join-Path $installDir 'ampify_launcher.exe'
     $signInEntry = {
         $values = Get-ItemProperty -Path $runKey -ErrorAction SilentlyContinue
-        if ($values -and $values.PSObject.Properties['Ampify']) { return $values.Ampify }
+        if ($values -and $values.PSObject.Properties['JamForAppleMusic']) { return $values.JamForAppleMusic }
         return $null
     }
     $inUserPath = { @(([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') | Where-Object { $_.TrimEnd('\') -eq $installDir }).Count -gt 0 }
@@ -44,7 +44,7 @@ Register-Case -Id 'installer' -Title 'Install, uninstall keeping and purging dat
     # 1. Silent install.
     $code = Invoke-KitProgram -Path $setup -Arguments @('/silent')
     Add-Check -Ctx $Ctx -Name 'install: code 0' -Passed ($code -eq 0) -Detail "code $code"
-    $files = @('ampify_launcher.exe', 'ampify_kernel.dll', 'ampify_setup.exe') | Where-Object { -not (Test-Path -LiteralPath (Join-Path $installDir $_)) }
+    $files = @('ampify_launcher.exe', 'ampify_kernel.dll', 'jam_setup.exe') | Where-Object { -not (Test-Path -LiteralPath (Join-Path $installDir $_)) }
     Add-Check -Ctx $Ctx -Name 'the three files are in the install folder' -Passed (@($files).Count -eq 0) `
         -Detail "missing: $(@($files) -join ', ')"
     Add-Check -Ctx $Ctx -Name 'no Start menu shortcut: Apple Music keeps its own icon' -Passed (-not (Test-Path -LiteralPath $shortcut))
@@ -65,7 +65,7 @@ Register-Case -Id 'installer' -Title 'Install, uninstall keeping and purging dat
     }
     $entry = Get-ItemProperty -Path $uninstallKey -ErrorAction SilentlyContinue
     Add-Check -Ctx $Ctx -Name 'uninstall entry (Settings > Installed apps)' `
-        -Passed ($entry -and $entry.DisplayName -eq 'Ampify for Apple Music') -Detail "$($entry.DisplayVersion)"
+        -Passed ($entry -and $entry.DisplayName -eq 'Jam for Apple Music') -Detail "$($entry.DisplayVersion)"
 
     # 2. Refusal: a process named AppleMusic.exe is open, the uninstall must stop without deleting anything.
     $fakeDir = Join-Path $Ctx.Dir 'fake-apple-music'
