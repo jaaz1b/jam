@@ -24,7 +24,6 @@ cat > AndroidManifest.xml <<'X'
   </application>
 </manifest>
 X
-sed -i 's///' AndroidManifest.xml
 cat > res/values/colors.xml <<'X'
 <resources><color name="system_pink">#FA2D48</color><color name="background_color">#FFFFFF</color><color name="error_color">#FA2D48</color></resources>
 X
