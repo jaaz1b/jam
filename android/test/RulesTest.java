@@ -1,4 +1,6 @@
-package app.jam.patches.applemusic;
+package app.jam.music.look;
+
+import app.jam.patches.applemusic.Quicken;
 
 /** The colour and duration rules, without Morphe: sh android/test/run.sh */
 public final class RulesTest {
@@ -10,30 +12,38 @@ public final class RulesTest {
         System.out.println("FAILED " + what + ": expected " + expected + ", got " + actual);
     }
 
-    public static void main(String[] args) {
-        Recolour jam = new Recolour(Palette.named("jam"));
-        for (String accent : new String[] {"#fffa2d48", "#FA233B", "#fffc3c44", "#ff2d55"}) {
-            same(accent, "#ff8b5cf6", jam.recolour(accent, false));
-        }
-        same("a translucent accent keeps its alpha", "#338b5cf6", jam.recolour("#33fa2d48", false));
-        same("a warning red stays", null, jam.recolour("#ffff0000", false));
-        same("orange stays", null, jam.recolour("#ffff9500", false));
-        same("white stays", null, jam.recolour("#ffffffff", true));
-        same("a secondary text grey stays", null, jam.recolour("#ff8e8e93", true));
-        same("dark text of the light theme stays", null, jam.recolour("#ff1c1c1e", false));
-        same("the dark page", "#ff0f0f13", jam.recolour("#ff000000", true));
-        same("the dark panel", "#ff1a1a21", jam.recolour("#ff1c1c1e", true));
-        same("a see-through black keeps its alpha", "#990f0f13", jam.recolour("#99000000", true));
-        same("nothing invisible is touched", null, jam.recolour("#00000000", true));
-        same("OLED keeps black", "#ff000000", new Recolour(Palette.named("OLED Black")).recolour("#ff000000", true));
+    private static String recoloured(String literal, boolean dark, Palette palette) {
+        return Recolour.format(Recolour.of((int) Recolour.parse(literal), dark, palette));
+    }
 
+    public static void main(String[] args) {
+        Palette jam = Palette.named("jam");
+        for (String accent : new String[] {"#fffa2d48", "#FA233B", "#fffc3c44", "#ff2d55"}) {
+            same(accent, "#ff8b5cf6", recoloured(accent, false, jam));
+        }
+        same("a translucent accent keeps its alpha", "#338b5cf6", recoloured("#33fa2d48", false, jam));
+        for (String stays : new String[] {"#ffff0000", "#ffff9500", "#ffffffff", "#ff8e8e93", "#00000000"}) same(stays + " stays", stays, recoloured(stays, true, jam));
+        same("dark text of the light theme stays", "#ff1c1c1e", recoloured("#ff1c1c1e", false, jam));
+        same("the dark page", "#ff0f0f13", recoloured("#ff000000", true, jam));
+        same("the dark panel", "#ff1a1a21", recoloured("#ff1c1c1e", true, jam));
+        same("a see-through black keeps its alpha", "#990f0f13", recoloured("#99000000", true, jam));
+        same("OLED keeps black", "#ff000000", recoloured("#ff000000", true, Palette.named("OLED Black")));
+        same("Apple's own", "#fffa2d48", recoloured("#fffa2d48", true, null));
+
+        Recolour patch = new Recolour(Palette.named("OLED Black"));
         String values = "<resources><color name=\"accent\">#fffa2d48</color><color name=\"error_text\">#fffa2d48</color>"
-                + "<color name=\"bg\">#ff000000</color><color name=\"alias\">@color/bg</color></resources>";
+                + "<color name=\"bg\">#ff000000</color><color name=\"alias\">@color/bg</color>"
+                + "<style name=\"App\"><item name=\"colorAccent\">#fffa2d48</item><item name=\"other\">#ff00ff00</item></style></resources>";
         same("declarations", "<resources><color name=\"accent\">#ff8b5cf6</color><color name=\"error_text\">#fffa2d48</color>"
-                + "<color name=\"bg\">#ff0f0f13</color><color name=\"alias\">@color/bg</color></resources>",
-                jam.declarations(values, true));
-        same("literals", "<path android:fillColor=\"#ff8b5cf6\" android:pathData=\"M0 0\"/>",
-                jam.literals("<path android:fillColor=\"#fffa2d48\" android:pathData=\"M0 0\"/>"));
+                + "<color name=\"bg\">#ff000000</color><color name=\"alias\">@color/bg</color>"
+                + "<style name=\"App\"><item name=\"colorAccent\">@color/jam_fffa2d48</item><item name=\"other\">#ff00ff00</item></style></resources>",
+                patch.declarations(values, "values-night"));
+        same("literals", "<path android:fillColor=\"@color/jam_fffa2d48\" android:pathData=\"M0 0\"/>",
+                patch.literals("<path android:fillColor=\"#fffa2d48\" android:pathData=\"M0 0\"/>"));
+        StringBuilder noted = new StringBuilder();
+        for (Recolour.Found one : patch.found()) noted.append(one.name).append('/').append(one.folder).append('/').append(Recolour.format(one.argb)).append(' ');
+        same("what was found, black though OLED changes nothing", "accent/values-night/#fffa2d48 bg/values-night/#ff000000 jam_fffa2d48/values/#fffa2d48 ", noted.toString());
+        same("the colours made for them", "<color name=\"jam_fffa2d48\">#ff8b5cf6</color>\n", patch.additions());
 
         Quicken quick = new Quicken(40);
         same("duration", "<alpha android:duration=\"120\" android:startOffset=\"40\"/>",

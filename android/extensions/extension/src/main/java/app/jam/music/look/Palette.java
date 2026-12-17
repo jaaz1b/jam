@@ -1,4 +1,4 @@
-package app.jam.patches.applemusic;
+package app.jam.music.look;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -34,9 +34,9 @@ public final class Palette {
         add("Graphite", "141414", "1F1F1F", "9EA7B3");
     }
 
-    final int page;
-    final int surface;
-    final int accent;
+    public final int page;
+    public final int surface;
+    public final int accent;
 
     private Palette(int page, int surface, int accent) {
         this.page = page;

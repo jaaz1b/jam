@@ -3,7 +3,7 @@ group = "app.jam"
 patches {
     about {
         name = "Jam patches for Apple Music"
-        description = "Themes and quicker animations for Apple Music on Android, for use with Morphe"
+        description = "Discord, Last.fm, themes and quicker animations for Apple Music on Android, for use with Morphe"
         source = "https://github.com/jaaz1b/jam"
         author = "Jam"
         contact = "na"
@@ -19,6 +19,13 @@ dependencies {
     compileOnly(libs.gson)
     patchListGeneratorClasspath(libs.gson)
 }
+
+// The theme's rules run in the patch and again inside Apple Music: one copy of them, in the extension.
+val sharedRules = tasks.register<Sync>("sharedRules") {
+    from("../extensions/extension/src/main/java") { include("app/jam/music/look/**") }
+    into(layout.buildDirectory.dir("shared-rules"))
+}
+sourceSets.main { java.srcDir(sharedRules) }
 
 tasks {
     register<JavaExec>("generatePatchesList") {

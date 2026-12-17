@@ -1,7 +1,7 @@
 name: Jam for Apple Music (Android patches)
 
-# Builds the Morphe patches of android/, tries them on a stand-in app with Apple Music's package name, and publishes a
-# prerelease jam-apple-music-android-v1.0.<run>. Apple Music itself is never downloaded or published here.
+# Builds the Morphe patches of android/, tries them on a stand-in app with Apple Music's package name, uses that one on an
+# emulator against stand-ins of Discord and Last.fm, and publishes a prerelease jam-apple-music-android-v1.1.<run>. Apple Music itself is never downloaded or published here.
 
 on:
   push:
@@ -20,17 +20,19 @@ concurrency:
 jobs:
   patches:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      VERSION: 1.0.${{ github.run_number }}
+      VERSION: 1.1.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: {distribution: temurin, java-version: '21'}
-      - name: The rules on their own
-        run: sh android/test/run.sh
+      - name: The rules, Discord and Last.fm on a plain Java
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libandroid-json-java
+          bash android/test/run.sh
       - name: Build the bundle
         working-directory: android
         run: |
@@ -44,7 +46,7 @@ jobs:
           gh release download -R MorpheApp/morphe-desktop v2.7.0 -p '*all.jar' -O morphe.jar || gh release download -R MorpheApp/morphe-cli v2.7.0 -p '*all.jar' -O morphe.jar
           bundle=$(ls android/patches/build/libs/*.mpp | head -1)
           java -jar morphe.jar list-patches --patches "$bundle" --with-options || true
-          java -jar morphe.jar patch -p "$bundle" -e "Jam theme" -Otheme=Nord -e "Quicker animations" -Opercent=25 -o patched.apk sample.apk
+          java -jar morphe.jar patch -p "$bundle" -e "Jam" -e "Jam theme" -Otheme=Nord -e "Quicker animations" -Opercent=25 -o patched.apk sample.apk
           aapt2=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2
           "$aapt2" dump resources patched.apk | tee resources.txt | grep -A3 -E 'color/|integer/'
           "$aapt2" dump xmltree --file res/anim/fade_in.xml patched.apk | tee anim.txt
@@ -54,10 +56,31 @@ jobs:
           grep -A2 'integer/config_mediumAnimTime' resources.txt | grep -qw 100
           grep -A2 'integer/columns' resources.txt | grep -qw 300
           grep -q 'duration.*75' anim.txt
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Use it on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -no-snapshot
+          script: python3 android/test/emulator.py patched.apk shots
+      - name: Keep the pictures with the code of this run
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p out
+          if [ -d shots ]; then (cd shots && zip -qr ../out/test-results.zip .); fi
+          if [ -d shots ]; then grep -E ' (Jam|Sample|AndroidRuntime) *:' shots/logcat.txt | tail -60; tail -30 shots/asked.jsonl; fi
       - name: Publish
         run: |
-          mkdir out && cp "$(ls android/patches/build/libs/*.mpp | head -1)" "out/jam-apple-music-patches-$VERSION.mpp"
+          cp "$(ls android/patches/build/libs/*.mpp | head -1)" "out/jam-apple-music-patches-$VERSION.mpp"
           tag="jam-apple-music-android-v$VERSION"
           gh release create "$tag" out/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Jam for Apple Music, Android patches $VERSION" \
-            --notes "Patches for use with Morphe Manager, on your own copy of Apple Music. Tried on a stand-in app only, not yet on the real Apple Music. GPL-3.0."
+            --notes "Patches for use with Morphe Manager, on your own copy of Apple Music: Discord, Last.fm, themes, quicker animations. Tried on a stand-in app only, not yet on the real Apple Music. GPL-3.0."
