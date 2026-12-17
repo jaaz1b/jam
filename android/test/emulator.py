@@ -199,6 +199,8 @@ def main():
         open_jam()
         press("^Sign out of Discord$")
         check("signing out reaches Discord", soon(lambda: asked("revoke")))
+        time.sleep(3)
+        check("the play that had to wait went once more, by one process only", len(lastfm("track.scrobble")) == 2, str(len(lastfm("track.scrobble"))))
         check("nothing unexpected was asked", not asked("unknown"), str(asked("unknown")))
         crash = re.search(r"FATAL EXCEPTION[\s\S]{0,600}", log())
         check("nothing crashed", crash is None, crash.group(0) if crash else "")

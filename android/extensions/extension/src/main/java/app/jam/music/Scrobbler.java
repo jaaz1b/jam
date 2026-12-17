@@ -155,7 +155,7 @@ final class Scrobbler {
     private static void send() {
         Jam.work.removeCallbacks(send);
         JSONArray waiting = Store.array("lastfm.waiting");
-        if (sending || waiting.length() == 0 || !Store.flag("lastfm.on", true) || !signedIn()) return;
+        if (sending || !NowPlaying.here() || waiting.length() == 0 || !Store.flag("lastfm.on", true) || !signedIn()) return;
         int count = Math.min(batch, waiting.length());
         Map<String, String> values = new LinkedHashMap<>();
         for (int i = 0; i < count; i++) {

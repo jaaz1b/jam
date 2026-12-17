@@ -42,7 +42,13 @@ public final class NowPlaying {
         controller = new MediaController(Jam.app, given);
         controller.registerCallback(events, Jam.work);
         Log.i(Jam.TAG, "following Apple Music's player");
+        Scrobbler.settingsChanged();  // the plays that wait
         soon();
+    }
+
+    /** Whether this is the process that plays: the one that talks to Discord and Last.fm. On the work thread. */
+    static boolean here() {
+        return controller != null;
     }
 
     private static final MediaController.Callback events = new MediaController.Callback() {

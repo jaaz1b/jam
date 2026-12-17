@@ -7,6 +7,7 @@ public final class NowPlaying {
         song = next;
         Jam.work.post(NowPlaying::again);
     }
+    static boolean here() { return true; }
     static void again() {
         Scrobbler.follow(song);
         Discord.show(song);
