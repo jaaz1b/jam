@@ -64,7 +64,7 @@ jobs:
       - name: Use it on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -76,7 +76,15 @@ jobs:
         run: |
           mkdir -p out
           if [ -d shots ]; then (cd shots && zip -qr ../out/test-results.zip .); fi
-          if [ -d shots ]; then grep -E ' (Jam|Sample|AndroidRuntime) *:' shots/logcat.txt | tail -60; tail -30 shots/asked.jsonl; fi
+          [ -d shots ] || exit 0
+          grep -E ' (Jam|Sample) *: | E AndroidRuntime|ANR in|uiautomator.*rror' shots/logcat.txt | tail -150 | cut -c1-300
+          tail -30 shots/asked.jsonl | cut -c1-600
+          pip install -q pillow && python3 -c "
+          import base64, glob, io
+          from PIL import Image
+          for name in sorted(glob.glob('shots/*.png')):
+              picture = Image.open(name).convert('RGB'); picture.thumbnail((400, 800)); out = io.BytesIO(); picture.save(out, 'JPEG', quality=45)
+              print('PICTURE', name, base64.b64encode(out.getvalue()).decode())"
       - name: Publish
         run: |
           cp "$(ls android/patches/build/libs/*.mpp | head -1)" "out/jam-apple-music-patches-$VERSION.mpp"

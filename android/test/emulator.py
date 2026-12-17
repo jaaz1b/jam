@@ -64,10 +64,11 @@ def picture(name):
 
 
 def nodes():
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    said = adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", "2>&1")
     try:
         return list(ET.fromstring(adb("shell", "cat", "/sdcard/ui.xml")).iter("node"))
-    except ET.ParseError:
+    except ET.ParseError as error:
+        print("        no view of the screen:", said.strip()[:200], error, flush=True)
         return []
 
 
@@ -95,6 +96,8 @@ def press(pattern):
 def open_jam():
     adb("shell", "am", "start", "-W", "-n", f"{APP}/app.jam.music.JamSettings")
     time.sleep(2)
+    if "app.jam.music.JamSettings" not in adb("shell", "dumpsys", "activity", "activities").split("topResumedActivity", 1)[-1][:300]:
+        print("        Jam's page is not in front:", re.findall(r"topResumedActivity.*", adb("shell", "dumpsys", "activity", "activities"))[:1], flush=True)
 
 
 def open_music(*extras):
@@ -179,10 +182,10 @@ def main():
         picture("6-lastfm")
         play("Nights", "Frank Ocean", "Blonde", 40_000)
         check("what plays is announced", soon(lambda: lastfm("track.updateNowPlaying") and lastfm("track.updateNowPlaying")[-1]["track"] == "Nights"))
-        check("the next song is on Discord", soon(lambda: shown()[-1] and shown()[-1][0]["details"] == "Nights"))
+        check("the next song is on Discord", soon(lambda: shown() and shown()[-1] and shown()[-1][0]["details"] == "Nights"))
         check("half of it heard, it is scrobbled", soon(lambda: lastfm("track.scrobble"), 40) and lastfm("track.scrobble")[0].get("track[0]") == "Nights")
         play("Nights", "Frank Ocean", "Blonde", 40_000, 30_000, False)
-        check("a pause clears Discord", soon(lambda: shown()[-1] == []))
+        check("a pause clears Discord", soon(lambda: shown() and shown()[-1] == []))
 
         open_jam()
         press("^Sign out of Discord$")
