@@ -142,6 +142,7 @@ def main():
         check("the patch's theme is on", (seen.get("pink"), seen.get("ground"), seen.get("style"), seen.get("pill")) == ("ff88c0d0", "ff2e3440", "ff88c0d0", "ff88c0d0"), str(seen))
         check("a warning stays red", seen.get("error") == "fffa2d48")
         check("animations are quicker, long ones are not", (seen.get("fade"), seen.get("spinner")) == ("160", "5000") and seen.get("scale") in ("0.40", "0.00"), str(seen))
+        check("Add to Playlist asks its question on a fresh install", set(re.findall(r"PLAYLIST (\w+)", log())) == {"question"}, str(re.findall(r"PLAYLIST (\w+)", log())))
         picture("1-nord")
 
         check("Jam has an icon of its own", "app.jam.music.JamSettings" in adb("shell", "cmd", "package", "query-activities", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER"))

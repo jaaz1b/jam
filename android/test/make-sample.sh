@@ -98,12 +98,38 @@ public class Main extends Activity {
         Log.i("Sample", String.format("SEES pink=%08x ground=%08x error=%08x style=%08x pill=%08x fade=%d spinner=%d scale=%.2f",
                 getColor(R.color.system_pink), getColor(R.color.background_color), getColor(R.color.error_color), accent.data, dot.getPixel(0, 0),
                 value.getDuration(), object.getDuration(), scale));
+        addToPlaylist();
+    }
+
+    /** As in Apple Music 7.0.3: neither asked before nor a library that was updated once, so the button does nothing. */
+    private static void addToPlaylist() {
+        boolean asked = ((Boolean) Notes.read(Notes.ASKED, Boolean.FALSE)).booleanValue();
+        boolean updated = Notes.libraryUpdatedOnce();
+        if (!asked && updated) {
+            Log.i("Sample", "PLAYLIST question");
+        } else if (asked) {
+            Log.i("Sample", "PLAYLIST list");
+        } else {
+            Log.i("Sample", "PLAYLIST nothing");
+        }
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (intent.hasExtra("title")) startService(new Intent(intent).setClass(this, Player.class));
     }
+}
+X
+cat > src/Notes.java <<'X'
+package com.apple.android.music;
+
+final class Notes {
+    static final Object ASKED = key("atpwatl_dialog");
+    static final Object UPDATED = key("library_updated_once");
+
+    private static Object key(String name) { return name; }
+    static Object read(Object key, Object fallback) { return fallback; }
+    static boolean libraryUpdatedOnce() { return ((Boolean) read(UPDATED, Boolean.FALSE)).booleanValue(); }
 }
 X
 cat > src/Player.java <<'X'

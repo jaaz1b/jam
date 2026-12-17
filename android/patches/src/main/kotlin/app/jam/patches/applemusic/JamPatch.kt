@@ -106,7 +106,7 @@ val jamPatch = bytecodePatch(
     default = true,
 ) {
     compatibleWith(appleMusic)
-    dependsOn(jamManifestPatch)
+    dependsOn(jamManifestPatch, addToPlaylistPatch)
     extendWith("extensions/jam.mpe")
 
     execute {
