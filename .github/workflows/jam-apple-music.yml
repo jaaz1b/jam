@@ -80,6 +80,32 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  windows-tests:
+    name: Discord connection on Windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/msvc-setup
+        with:
+          cache-name: jam-am-windows-tests
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DAMPIFY_XAML=OFF -DAMPIFY_BUILD_TESTS=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          if ($LASTEXITCODE -ne 0) { throw 'configuration failed' }
+          cmake --build build --parallel --target ampify_tests
+          if ($LASTEXITCODE -ne 0) { throw 'build failed' }
+      - uses: ./.github/actions/msvc-cache-save
+        if: always()
+        continue-on-error: true
+        with:
+          cache-name: jam-am-windows-tests
+      # A gateway of the test's own on 127.0.0.1: nothing goes to Discord.
+      - name: Run
+        shell: bash
+        run: ./build/ampify_tests.exe Discord
+
   bench:
     name: Try it on Apple Music (${{ matrix.name }})
     needs: build
@@ -113,7 +139,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: [tests, build, bench]
+    needs: [tests, build, windows-tests, bench]
     if: ${{ !cancelled() && needs.tests.result == 'success' && needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
