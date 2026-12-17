@@ -1,7 +1,74 @@
-# Jam: Apple Music alone, against Apple Music with Jam. The same measures on the same machine, in turn: how long the
-# window takes to answer, the processor it burns on a page nobody touches, and how long a page keeps it busy after a
-# click. No account on the bench: the pages are those anyone sees. Numbers go to the report; only a crash, a missing
-# hook or a clearly slower Jam fails the case.
+# Jam: Apple Music alone, against Apple Music with Jam, started the same way (its own icon), in turn on the same machine,
+# with Windows' animation effects on as on a PC (the runner's Windows Server has them off). Measured: the time until the
+# sidebar answers, the time from a click until the screen stops changing, and the processor used with nobody touching
+# anything, silent and while a radio station plays. No account here: the pages are those anyone sees, and the machine
+# has no graphics card, so frames cost processor time. Numbers go to the report; a crash or a missing hook fails.
+
+if (-not ('JamScreenWatch' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
+// Copies a window's part of the screen, made small, as fast as it can, and notes when the picture changed.
+public static class JamScreenWatch {
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential)] struct INFO { public int Size, Width, Height; public short Planes, Bits; public int Compression, Image, X, Y, Used, Important; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr w, out RECT r);
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr w);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr w, IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+    [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr dc, int mode);
+    [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr d, int x, int y, int w, int h, IntPtr s, int sx, int sy, int sw, int sh, int op);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateDIBSection(IntPtr dc, ref INFO i, uint usage, out IntPtr bits, IntPtr s, uint o);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool SystemParametersInfoW(int action, int p, IntPtr v, int flags);
+    const int W = 320, H = 200;
+    static Thread thread; static volatile bool stop; static List<double> changes; static int looks;
+    public static bool Animations(bool on) { return SystemParametersInfoW(0x1043, 0, (IntPtr)(on ? 1 : 0), 2); }
+    public static double Now() { return Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; }
+    public static void Begin(IntPtr window) {
+        stop = false; changes = new List<double>(); looks = 0;
+        thread = new Thread(() => Watch(window)); thread.Priority = ThreadPriority.AboveNormal; thread.Start();
+    }
+    static void Watch(IntPtr window) {
+        RECT r; GetWindowRect(window, out r);
+        IntPtr screen = GetDC(IntPtr.Zero), dc = CreateCompatibleDC(screen), bits;
+        var info = new INFO { Size = 40, Width = W, Height = -H, Planes = 1, Bits = 32 };
+        IntPtr bitmap = CreateDIBSection(dc, ref info, 0, out bits, IntPtr.Zero, 0), old = SelectObject(dc, bitmap);
+        SetStretchBltMode(dc, 3);
+        int[] before = null, now = new int[W * H];
+        while (!stop) {
+            double at = Now();
+            StretchBlt(dc, 0, 0, W, H, screen, r.L, r.T, r.R - r.L, r.B - r.T, 0x00CC0020);
+            Marshal.Copy(bits, now, 0, now.Length);
+            looks++;
+            if (before != null) {
+                int different = 0;
+                for (int i = 0; i < now.Length; i++) {
+                    int a = now[i], b = before[i];
+                    if (a != b && Math.Abs((a >> 16 & 255) - (b >> 16 & 255)) + Math.Abs((a >> 8 & 255) - (b >> 8 & 255)) + Math.Abs((a & 255) - (b & 255)) > 18) different++;
+                }
+                if (different > 24) lock (changes) changes.Add(at);
+            } else before = new int[W * H];
+            Array.Copy(now, before, now.Length);
+            Thread.Sleep(8);
+        }
+        SelectObject(dc, old); DeleteObject(bitmap); DeleteDC(dc); ReleaseDC(IntPtr.Zero, screen);
+    }
+    public static double LastChange() { lock (changes) return changes.Count == 0 ? 0 : changes[changes.Count - 1]; }
+    // From `since`: first change, last change, changed looks, all looks. -1 when nothing changed.
+    public static double[] End(double since) {
+        stop = true; thread.Join();
+        var after = changes.FindAll(t => t >= since);
+        return new double[] { after.Count == 0 ? -1 : after[0] - since, after.Count == 0 ? -1 : after[after.Count - 1] - since, after.Count, looks };
+    }
+}
+'@
+}
 
 $script:SpeedResults = @()
 
@@ -24,25 +91,29 @@ function Measure-SpeedIdle {
     return [Math]::Round(100 * ((Get-SpeedCpu) - $before) / $clock.Elapsed.TotalMilliseconds, 1)
 }
 
-# From now until the processes were quiet (under 12 % of a core) for 600 ms: how long, and the processor time spent.
-function Measure-SpeedBusy {
-    param([int]$TimeoutMs = 12000)
-    $clock = [Diagnostics.Stopwatch]::StartNew()
-    $start = Get-SpeedCpu
-    $last = $start
-    $lastMs = 0.0
-    $quietSince = 0.0
-    while ($clock.Elapsed.TotalMilliseconds -lt $TimeoutMs) {
-        Start-Sleep -Milliseconds 100
-        $now = $clock.Elapsed.TotalMilliseconds
-        $cpu = Get-SpeedCpu
-        $load = ($cpu - $last) / ($now - $lastMs)
-        if ($load -ge 0.12) { $quietSince = $now }
-        $last = $cpu
-        $lastMs = $now
-        if ($now - $quietSince -ge 600) { break }
+# Opens a page and waits until the window was still for 700 ms: when the first and the last change came after the click.
+function Measure-SpeedPage {
+    param($Page, [IntPtr]$Window, [int]$TimeoutMs = 9000)
+    [JamScreenWatch]::Begin($Window)
+    Start-Sleep -Milliseconds 120
+    $cpu = Get-SpeedCpu
+    $clicked = [JamScreenWatch]::Now()
+    $way = Invoke-UiElement -Element $Page
+    while (([JamScreenWatch]::Now() - $clicked) -lt $TimeoutMs) {
+        Start-Sleep -Milliseconds 40
+        $last = [Math]::Max([JamScreenWatch]::LastChange(), $clicked + 300)
+        if (([JamScreenWatch]::Now() - $last) -ge 700) { break }
     }
-    return [pscustomobject]@{ Ms = [Math]::Round($quietSince); CpuMs = [Math]::Round($last - $start) }
+    $seen = [JamScreenWatch]::End($clicked)
+    if (-not $way -or $seen[1] -lt 0) { return $null }
+    return [pscustomobject]@{ First = $seen[0]; Last = $seen[1]; CpuMs = (Get-SpeedCpu) - $cpu }
+}
+
+function Get-SpeedMedian {
+    param([double[]]$Values)
+    if (-not $Values -or $Values.Count -eq 0) { return -1 }
+    $sorted = @($Values | Sort-Object)
+    return [Math]::Round($sorted[[Math]::Floor($sorted.Count / 2)])
 }
 
 function Get-SpeedPages {
@@ -57,60 +128,59 @@ function Get-SpeedPages {
     return $pages
 }
 
-# One start of Apple Music: 'apple' without the kernel, 'kernel' with it and everything of Jam's speed off, 'jam' as installed.
+# One start of Apple Music from its icon: 'apple' alone, 'jam' as installed, 'jam-animated' the same with the animations kept.
 function Invoke-SpeedRun {
     param($Ctx, [string]$Mode, [int]$Round)
+    $fullName = (Get-AppxPackage -Name $script:AppleFacts.package.name | Select-Object -First 1).PackageFullName
+    Remove-AttachSetting -FullName $fullName
     Reset-KitState
     Remove-Item -LiteralPath $script:SettingsFile -Force -ErrorAction SilentlyContinue
-    if ($Mode -eq 'kernel') {
-        Set-Settings @{ 'speed.motion' = 'apple'; 'speed.power' = 'windows'; 'extensions.jam-lastfm.enabled' = '0' }
-    } elseif ($Mode -eq 'jam') {
+    if ($Mode -ne 'apple') {
         Set-Settings @{ 'theme.active' = 'jam'; 'theme.glass' = 'eco'; 'apple.proxy' = 'no-autodetect'; 'discord.enabled' = '1'
-            'apple.marquee' = 'off'; 'apple.albumClick' = 'page'; 'apple.close' = 'tray'; 'kit_update' = 'off' }
+            'apple.marquee' = 'off'; 'apple.albumClick' = 'page'; 'apple.close' = 'tray'; 'kit_update' = 'off'
+            'speed.motion' = $(if ($Mode -eq 'jam') { 'instant' } else { 'apple' }) }
+        $launcher = Join-Path $script:BenchKitRoot 'bench\ampify_launcher.exe'
+        (Start-Process -FilePath $launcher -ArgumentList '--register' -WorkingDirectory (Split-Path -Parent $launcher) -PassThru).WaitForExit(30000) | Out-Null
     }
+    Start-Sleep -Seconds 3
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    if ($Mode -eq 'apple') { Start-AppNormally } else { Start-Launcher -LauncherPath (Join-Path $script:BenchKitRoot 'bench\ampify_launcher.exe') | Out-Null }
+    Start-AppNormally
     $pages = @()
-    $shown = 0
     while ($clock.Elapsed.TotalSeconds -lt 90) {
         $window = Get-UiAppWindow
         if ($window) {
-            if (-not $shown) { $shown = [Math]::Round($clock.Elapsed.TotalMilliseconds) }
             $pages = @(Get-SpeedPages -Window $window)
             if ($pages.Count -gt 0) { break }
         }
-        Start-Sleep -Milliseconds 50
+        Start-Sleep -Milliseconds 25
     }
     $ready = [Math]::Round($clock.Elapsed.TotalMilliseconds)
-    if ($pages.Count -eq 0) {
+    if ($pages.Count -lt 2) {
         Save-Screenshot -Ctx $Ctx -Name "speed-$Mode-$Round-no-pages" | Out-Null
         return $null
     }
-    $window = Get-AppleMusicWindow
-    [AmpifyWindowCapture]::ShowWindow($window, 3) | Out-Null
-    [AmpifyWindowCapture]::SetForegroundWindow($window) | Out-Null
-    Start-Sleep -Seconds 12
+    Start-Sleep -Seconds 10
+    Save-Screenshot -Ctx $Ctx -Name "speed-$Mode-$Round" | Out-Null  # maximizes and brings forward too
+    $handle = Get-AppleMusicWindow
+    Start-Sleep -Seconds 8
     $idle = Measure-SpeedIdle
-    $busy = @()
-    $cpu = @()
-    foreach ($pass in 1..3) {
+    $opened = @()
+    foreach ($pass in 1..6) {
         foreach ($page in $pages) {
-            if (-not (Invoke-UiElement -Element $page)) { continue }
-            $measure = Measure-SpeedBusy
-            $busy += $measure.Ms
-            $cpu += $measure.CpuMs
+            $measure = Measure-SpeedPage -Page $page -Window $handle
+            if ($measure -and $pass -gt 1) { $opened += $measure }  # the first pass fills the caches
         }
     }
-    Save-Screenshot -Ctx $Ctx -Name "speed-$Mode-$Round" | Out-Null
-    $sorted = @($busy | Sort-Object)
-    $cpuSorted = @($cpu | Sort-Object)
-    $half = { param($list) if ($list.Count) { $list[[Math]::Floor($list.Count / 2)] } else { -1 } }
-    $result = [pscustomobject]@{ Mode = $Mode; Round = $Round; WindowMs = $shown; ReadyMs = $ready; IdlePercent = $idle
-        PageBusyMs = (& $half $sorted); PageCpuMs = (& $half $cpuSorted); Pages = $busy.Count }
-    if ($Mode -ne 'apple') {
-        foreach ($line in @((Read-Journal 'AppleMusic.log') -split "`r?`n" | Where-Object { $_ -match 'Speed:|UI thread stalled|first tick|Themes: theme' } | Select-Object -First 25)) { Write-Host "  $line" }
-    }
-    return $result
+    # A live station plays without an account.
+    $playing = -1
+    $station = Find-UiByName -Root (Get-UiAppWindow) -Pattern '^(Apple Music (1|Hits|Country|Club|Chill)|Play Apple Music)'
+    $way = Invoke-UiElement -Element $station
+    Start-Sleep -Seconds 15
+    if ($way) { $playing = Measure-SpeedIdle }
+    Save-Screenshot -Ctx $Ctx -Name "speed-$Mode-$Round-station" | Out-Null
+    return [pscustomobject]@{ Mode = $Mode; Round = $Round; ReadyMs = $ready; IdlePercent = $idle
+        FirstMs = (Get-SpeedMedian @($opened | ForEach-Object { $_.First })); SettledMs = (Get-SpeedMedian @($opened | ForEach-Object { $_.Last }))
+        PageCpuMs = (Get-SpeedMedian @($opened | ForEach-Object { $_.CpuMs })); Opened = $opened.Count; StationPercent = $playing; Station = "$($station.Current.Name) $way" }
 }
 
 Register-Case -Id 'speed' -Title 'Speed: Apple Music alone against Apple Music with Jam' -Requires 'apple-music', 'kit:bench' -Action {
@@ -122,6 +192,8 @@ Register-Case -Id 'speed' -Title 'Speed: Apple Music alone against Apple Music w
         Copy-Item -LiteralPath (Join-Path $script:RepoRoot $folder) -Destination (Split-Path -Parent $target) -Recurse -Force
     }
     $since = Get-Date
+    $on = [JamScreenWatch]::Animations($true)
+    Add-Info -Ctx $Ctx -Name "Windows' animation effects turned on" -Detail "$on"
     # The first start fills Apple Music's caches and passes its welcome screens: not measured.
     Reset-KitState
     Start-AppNormally
@@ -130,23 +202,30 @@ Register-Case -Id 'speed' -Title 'Speed: Apple Music alone against Apple Music w
     Start-Sleep -Seconds 10
 
     $results = @()
-    foreach ($round in 1..2) {
-        foreach ($mode in 'apple', 'kernel', 'jam') {
+    $hooked = $false
+    foreach ($round in 1..3) {
+        foreach ($mode in 'apple', 'jam-animated', 'jam') {
             $result = Invoke-SpeedRun -Ctx $Ctx -Mode $mode -Round $round
+            $log = [string](Read-Journal 'AppleMusic.log')
+            if ($mode -eq 'jam') { $hooked = $hooked -or ($log -match 'Speed: animations skipped .*UISettings hooked') }
+            if ($mode -ne 'apple') { foreach ($line in @($log -split "`r?`n" | Where-Object { $_ -match 'Speed:|stalled|first tick|Player: .*playing=yes' } | Select-Object -First 20)) { Write-Host "  $line" } }
             if ($result) {
                 $results += $result
-                Add-Info -Ctx $Ctx -Name "round $round, $mode" -Detail ("window {0} ms, ready {1} ms, idle {2} % of a core, page busy {3} ms, page work {4} ms ({5} page openings)" -f $result.WindowMs, $result.ReadyMs, $result.IdlePercent, $result.PageBusyMs, $result.PageCpuMs, $result.Pages)
+                Add-Info -Ctx $Ctx -Name "round $round, $mode" -Detail ("ready {0} ms; click to first change {1} ms, to a still screen {2} ms, processor {3} ms ({4} openings); untouched {5} % of a core, station {6} % [{7}]" -f $result.ReadyMs, $result.FirstMs, $result.SettledMs, $result.PageCpuMs, $result.Opened, $result.IdlePercent, $result.StationPercent, $result.Station)
             } else {
                 Add-Info -Ctx $Ctx -Name "round $round, $mode" -Detail 'the sidebar never showed'
             }
         }
     }
     $results | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Ctx.Dir 'speed.json') -Encoding UTF8
-    $log = [string](Read-Journal 'AppleMusic.log')
-    Add-Check -Ctx $Ctx -Name 'the animation hooks are in place' -Passed ($log -match 'Speed: animations skipped .*UISettings hooked')
-    Add-Check -Ctx $Ctx -Name 'the Jam theme is on' -Passed ($log -match 'jam')
-    Add-Check -Ctx $Ctx -Name 'every mode was measured twice' -Passed ($results.Count -eq 6) -Detail "$($results.Count) of 6"
+    foreach ($mode in 'apple', 'jam-animated', 'jam') {
+        $own = @($results | Where-Object { $_.Mode -eq $mode })
+        Add-Info -Ctx $Ctx -Name "median, $mode" -Detail ("ready {0} ms, still screen {1} ms, page processor {2} ms, untouched {3} %, station {4} %" -f (Get-SpeedMedian @($own.ReadyMs)), (Get-SpeedMedian @($own.SettledMs)), (Get-SpeedMedian @($own.PageCpuMs)), (Get-SpeedMedian @($own.IdlePercent)), (Get-SpeedMedian @($own.StationPercent)))
+    }
+    Add-Check -Ctx $Ctx -Name 'the animation hooks are in place' -Passed $hooked
+    Add-Check -Ctx $Ctx -Name 'every mode was measured three times' -Passed ($results.Count -eq 9) -Detail "$($results.Count) of 9"
     $crashes = @(Get-AppCrashEvents -Since $since)
     Add-Check -Ctx $Ctx -Name 'no Apple Music crash' -Passed ($crashes.Count -eq 0) -Detail "$(Format-CrashEvents -Events $crashes)"
+    Remove-AttachSetting -FullName (Get-AppxPackage -Name $script:AppleFacts.package.name | Select-Object -First 1).PackageFullName
     Remove-Item -LiteralPath $script:SettingsFile -Force -ErrorAction SilentlyContinue
 }
