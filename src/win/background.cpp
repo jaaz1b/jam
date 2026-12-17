@@ -15,7 +15,7 @@ namespace {
 constexpr DWORD kExitGraceMs = 1000;
 
 std::wstring RunCommand(const std::filesystem::path& launcher) {
-    return L"\"" + launcher.wstring() + L"\" " + kRegisterArgument;
+    return L"\"" + launcher.wstring() + L"\" " + kRegisterArgument + L" " + kSignInArgument;
 }
 
 // Sets the stop event when it exists. The launcher creates it just after its mutex, so a caller that came in between

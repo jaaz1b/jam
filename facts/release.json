@@ -1,33 +1,50 @@
 {
-  "$comment": "What a release of Ampify is. Changes with a release or a rename. CMake makes release_facts.hpp of it; the scripts and the tests read it as is.",
-  "version": "1.7.3",
+  "$comment": "What a release of Jam for Apple Music is. CMake makes release_facts.hpp of it; the scripts and the tests read it as is.",
+  "version": "2.0.0",
   "kitApi": "1.0",
-  "kitFolder": "Ampify",
+  "kitFolder": "JamMusic",
   "files": {
     "launcher": "ampify_launcher.exe",
     "kernel": "ampify_kernel.dll",
-    "setup": "ampify_setup.exe",
+    "setup": "jam_setup.exe",
     "cli": "ampify.exe"
   },
   "package": {
-    "prefix": "ampify-",
+    "prefix": "jam-apple-music-",
     "suffix": "-windows-x64.zip",
     "checksums": "SHA256SUMS.txt"
   },
   "elements": [
-    {"id": "marketplace", "kind": "app", "folder": "apps", "startsOn": true, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-menu", "kind": "app", "folder": "apps", "startsOn": true, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-discord", "kind": "extension", "folder": "extensions", "startsOn": true, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-lastfm", "kind": "extension", "folder": "extensions", "startsOn": true, "firstParty": true, "builtIn": false, "catalog": false},
     {"id": "playback-guard", "kind": "extension", "folder": "extensions", "startsOn": true, "firstParty": false, "builtIn": false, "catalog": false},
     {"id": "atmos-leveler", "kind": "extension", "folder": "extensions", "startsOn": false, "firstParty": false, "builtIn": true, "catalog": false},
-    {"id": "now-playing", "kind": "extension", "folder": "extensions", "startsOn": true, "firstParty": false, "builtIn": false, "catalog": true},
-    {"id": "hover-time", "kind": "extension", "folder": "extensions", "startsOn": true, "firstParty": false, "builtIn": false, "catalog": true},
-    {"id": "song-panel", "kind": "extension", "folder": "extensions", "startsOn": false, "firstParty": false, "builtIn": false, "catalog": true},
-    {"id": "automix", "kind": "extension", "folder": "extensions", "startsOn": false, "firstParty": false, "builtIn": false, "catalog": true},
-    {"id": "hi-res-badge", "kind": "extension", "folder": "extensions", "startsOn": false, "firstParty": false, "builtIn": false, "catalog": true},
-    {"id": "queue-flow", "kind": "extension", "folder": "extensions", "startsOn": false, "firstParty": false, "builtIn": false, "catalog": true},
-    {"id": "explicit-filter", "kind": "extension", "folder": "extensions", "startsOn": false, "firstParty": false, "builtIn": false, "catalog": true},
-    {"id": "playback-speed", "kind": "extension", "folder": "extensions", "startsOn": false, "firstParty": false, "builtIn": false, "catalog": true},
-    {"id": "mini-player", "kind": "extension", "folder": "extensions", "startsOn": false, "firstParty": false, "builtIn": false, "catalog": true},
-    {"id": "animated-cover", "kind": "extension", "folder": "extensions", "startsOn": false, "firstParty": false, "builtIn": false, "catalog": true}
+    {"id": "jam", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-oled", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-midnight", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-nord", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-dracula", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-mocha", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-rosepine", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-tokyo", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-gruvbox", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-forest", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-ember", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-ocean", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-berry", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-mono", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-aurora", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-sakura", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-lavender", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-synthwave", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-coffee", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-arctic", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-matcha", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-crimson", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-solar", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "jam-graphite", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": true, "builtIn": false, "catalog": false},
+    {"id": "artwork", "kind": "theme", "folder": "themes", "startsOn": false, "firstParty": false, "builtIn": false, "catalog": false}
   ],
   "languages": [
     {"code": "fr", "decimalComma": true},
@@ -41,11 +58,11 @@
     {"code": "ko", "decimalComma": false}
   ],
   "project": {
-    "owner": "Shirowwww",
-    "repository": "Shirowwww/ampify",
+    "owner": "jaaz1b",
+    "repository": "jaaz1b/jam",
     "catalogRepository": "Shirowwww/ampify-catalog",
-    "releaseApi": "https://api.github.com/repos/Shirowwww/ampify/releases",
+    "releaseApi": "https://api.github.com/repos/jaaz1b/jam/releases",
     "catalogUrl": "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/catalog-1.5.json",
-    "site": "https://shirowwww.github.io/ampify"
+    "site": "https://github.com/jaaz1b/jam/tree/jam-apple-music"
   }
 }

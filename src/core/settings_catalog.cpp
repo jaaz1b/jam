@@ -131,6 +131,12 @@ const std::vector<KitSetting>& Fixed() {
                      {{"hover", "tweaks.libraryStatus.hover"}, {"always", "tweaks.libraryStatus.always"}}),
               "1.6.9"),
         Choice(kEntryKey, "entry.title", "entry.help", {{"sidebar", "entry.sidebar"}, {"header", "entry.header"}}),
+        Choice(kSpeedMotionKey, "speed.motion", "speed.motionHelp",
+                    {{"instant", "speed.motion.instant"}, {"apple", "speed.motion.apple"}}),
+        Choice(kSpeedPowerKey, "speed.power", "speed.powerHelp",
+                    {{"full", "speed.power.full"}, {"windows", "speed.power.windows"}}),
+        Choice(kSpeedWarmKey, "speed.warmup", "speed.warmupHelp", {{"on", "ui.on"}, {"off", "ui.off"}}),
+        Choice(kSpeedPrelaunchKey, "speed.prelaunch", "speed.prelaunchHelp", {{"off", "ui.off"}, {"on", "ui.on"}}),
         Text("language", "the Windows language"),
     };
     return rows;

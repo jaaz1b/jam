@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "id": "jam-lastfm",
+  "name": "Last.fm scrobbler",
+  "version": "1.0.0",
+  "kind": "extension",
+  "author": "Jam",
+  "description": "Sends what you listen to to Last.fm. Allow Jam once on the Last.fm page that opens. Plays made offline are kept and sent later.",
+  "tags": ["lastfm", "scrobble"],
+  "kitApi": "1.0",
+  "main": "main.js",
+  "processes": ["engine"],
+  "permissions": ["player.read", "storage", "notifications", "network:ws.audioscrobbler.com", "network:www.last.fm"],
+  "settings": [
+    {"key": "connect", "label": "Use my Last.fm account", "type": "toggle", "default": true},
+    {"key": "now-playing", "label": "Show what is playing now on Last.fm", "type": "toggle", "default": true},
+    {"key": "api-key", "label": "Last.fm API key", "type": "text", "default": ""},
+    {"key": "api-secret", "label": "Last.fm shared secret", "type": "text", "default": ""}
+  ]
+}

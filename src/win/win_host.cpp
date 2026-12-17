@@ -387,7 +387,7 @@ void WinHost::Notify(const std::string& elementId, const std::string& title, con
     icon.uID = 1;
     icon.uFlags = NIF_ICON | NIF_TIP | NIF_INFO;
     icon.hIcon = win::AmpifyIcon(false);
-    wcsncpy_s(icon.szTip, L"Ampify", _TRUNCATE);
+    wcsncpy_s(icon.szTip, L"Jam", _TRUNCATE);
     wcsncpy_s(icon.szInfoTitle, win::FromUtf8(title).c_str(), _TRUNCATE);
     wcsncpy_s(icon.szInfo, win::FromUtf8(text).c_str(), _TRUNCATE);
     icon.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;  // the balloon shows Ampify's logo

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "id": "jam-menu",
+  "name": "Jam",
+  "version": "1.0.0",
+  "kind": "app",
+  "author": "Jam",
+  "description": "The Jam button of the sidebar, which opens Jam's themes and settings.",
+  "kitApi": "1.0",
+  "main": "main.js",
+  "permissions": ["ui.page", "ui.sidebar"]
+}

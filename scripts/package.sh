@@ -131,9 +131,6 @@ for file in "${binaries[@]/#/$bin_dir/}" "$cli_dir/$cli_file"; do
         die "$(basename "$file") is version $found, not $version: binaries of another version (older run?)"
 done
 
-# Every example extension and every theme of the repository (the snippets are for theme authors, not shipped).
-mapfile -t extensions < <(cd "$root/examples" && find . -mindepth 2 -maxdepth 2 -name manifest.json | cut -d/ -f2 | LC_ALL=C sort)
-mapfile -t themes < <(cd "$root/themes" && find . -mindepth 2 -maxdepth 2 -name manifest.json | cut -d/ -f2 | LC_ALL=C sort)
 
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
@@ -142,16 +139,15 @@ mkdir -p "$pkg/examples/extensions" "$pkg/examples/themes" "$pkg/examples/apps"
 
 for file in "${binaries[@]}"; do cp "$bin_dir/$file" "$pkg/"; done
 cp "$cli_dir/$cli_file" "$pkg/"
-for id in "${extensions[@]}"; do cp -R "$root/examples/$id" "$pkg/examples/extensions/"; done
 for element in "${bundled[@]}"; do cp -R "$root/$element" "$pkg/examples/${element%/*}/"; done
-for id in "${themes[@]}"; do cp -R "$root/themes/$id" "$pkg/examples/themes/"; done
+cp "$root/LICENSE" "$pkg/LICENSE.txt"  # the licence asks that every copy carries it, with its Required Notice
 
 # Text for Windows: CRLF, and a BOM on the files people open in Notepad.
 crlf() { sed -e 's/\r$//' -e 's/$/\r/' "$1"; }
 bom() { printf '\xEF\xBB\xBF'; }
 { bom; crlf "$root/scripts/package/README.txt" | sed "s/@VERSION@/$version/"; } > "$pkg/README.txt"
 {
-    echo "Ampify $version"
+    echo "Jam for Apple Music $version, based on Ampify 1.7.3"
     echo "Commit: $commit"
     echo "Compiler: MSVC, with the XAML binding (themes, Ampify card, panels)"
     echo "Release build: injects the kernel in any Apple Music version whose player has what Ampify needs."

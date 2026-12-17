@@ -546,8 +546,6 @@ void AddLookPane(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& 
     AddTweakRow(shared, *nav, rows, uirender::SongRoomChoice(shared.kit));
     AddTweakRow(shared, *nav, rows, uirender::SidebarChoice(shared.kit));
     AddSettingsRow(*nav, rows, AccentChoice(shared), TextOf("accent.title", "accent.help"));
-    // Like the accent, the glass level holds for every theme and snippet, and the engine follows it within a tick.
-    AddTweakRow(shared, *nav, rows, uirender::GlassChoice(shared.kit));
     AddOrderRows(shared, *nav, AddSettingsGroup(shared, *nav, "Order", "order.title", ""));
     controls::StackPanel elements = AddSettingsGroup(shared, *nav, "Elements", "section.elementSettings", "");
     folds->row = AddSettingsRow(*nav, elements, folds->host, {});
@@ -567,27 +565,6 @@ xaml::FrameworkElement FolderRow(UiService::Shared& shared) {
     return LabelledRow(shared, i18n::Text("mods.folder"), i18n::Text("mods.folderHelp"), open);
 }
 
-// Opens again the panel of this release's changes that the first start after the update showed. No row when the build
-// carries none (a release whose section CHANGELOG.md does not have yet).
-void AddWhatsNewRow(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows) {
-    if (kReleaseNotes.empty()) return;
-    controls::Button open = MakeButton(shared, "whatsNew.open", "AMPIFY_WhatsNew", false);
-    UiModel* model = &shared.model;
-    Journal* journal = &shared.journal;
-    open.Click([model, journal](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
-        try {
-            if (OpenReleaseNotes(*model, kKitVersion, kReleaseNotes)) {
-                journal->Write("Settings: what's new opened from the Ampify page");
-            }
-        } catch (...) {
-            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
-        }
-    });
-    std::string label = i18n::Text("whatsNew.row");
-    std::string help = i18n::Text("whatsNew.rowHelp", {{"version", kKitVersion}});
-    AddSettingsRow(nav, rows, LabelledRow(shared, label, help, open), {label, help});
-}
-
 }  // namespace
 
 controls::Grid SettingsLabelledRow(UiService::Shared& shared, const std::string& label, const std::string& help,
@@ -595,7 +572,7 @@ controls::Grid SettingsLabelledRow(UiService::Shared& shared, const std::string&
     return LabelledRow(shared, label, help, control);
 }
 
-// Ampify's settings page: a line on what Ampify is and the way to the Marketplace, then one section per subject.
+// Jam's settings page: a line on what it is, then one section per subject.
 controls::StackPanel BuildAmpifyPage(UiService::Shared& shared) {
     shared.settingsCards.clear();  // the page shown until now is replaced, its cards with it
     controls::StackPanel page;
@@ -603,36 +580,16 @@ controls::StackPanel BuildAmpifyPage(UiService::Shared& shared) {
     page.MaxWidth(kAmpifyPageWidth);
     page.HorizontalAlignment(xaml::HorizontalAlignment::Left);
     page.Padding(xaml::Thickness{0, 0, 0, 24});
-    Name(page, "AMPIFY_SettingsPage", "Ampify");
+    Name(page, "AMPIFY_SettingsPage", "Jam");
 
     controls::Grid intro;
     intro.ColumnSpacing(16);
     controls::ColumnDefinition text;
     text.Width(xaml::GridLength{1.0, xaml::GridUnitType::Star});
-    controls::ColumnDefinition action;
-    action.Width(xaml::GridLength{1.0, xaml::GridUnitType::Auto});
     intro.ColumnDefinitions().Append(text);
-    intro.ColumnDefinitions().Append(action);
     controls::TextBlock line = MakeText(Wide(i18n::Text("mods.subtitle")).c_str(), "body", true, nullptr);
     line.VerticalAlignment(xaml::VerticalAlignment::Center);
     intro.Children().Append(line);
-    controls::Button market = MakeButton(shared, "mods.openMarketplace", "AMPIFY_ModsOpenMarketplace", true);
-    UiModel* model = &shared.model;
-    Journal* journal = &shared.journal;
-    const UiEventSink* sink = &shared.sink;
-    market.Click([model, journal, sink](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
-        try {
-            model->Navigate("marketplace", "/marketplace");
-            // As the sidebar's entry does (Ampify.ui.navigate): the page mounts anew and reads the kit again, or it
-            // opened empty after this page.
-            if (*sink) (*sink)(UiEvent{"marketplace", 0, false, "/marketplace", dispatch::kPageShow});
-            journal->Write("Settings: Marketplace opened from the Ampify page");
-        } catch (...) {
-            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
-        }
-    });
-    controls::Grid::SetColumn(market, 1);
-    intro.Children().Append(market);
     page.Children().Append(intro);
 
     // One tab per subject, what people change most first: the look, the window, the player, the sound and the
@@ -640,6 +597,10 @@ controls::StackPanel BuildAmpifyPage(UiService::Shared& shared) {
     auto nav = std::make_shared<SettingsNav>();
     shared.settingsNav = nav;
     AddLookPane(shared, nav);
+    AddSettingsPane(shared, *nav, "section.speed");
+    controls::StackPanel speed = AddSettingsGroup(shared, *nav, "Speed", "", "");
+    AddAppleTweakRows(shared, *nav, speed, uirender::TweakGroup::Speed);
+    AddTweakRow(shared, *nav, speed, uirender::GlassChoice(shared.kit));
     AddSettingsPane(shared, *nav, "section.window");
     AddAppleTweakRows(shared, *nav, AddSettingsGroup(shared, *nav, "Window", "", ""), uirender::TweakGroup::Window);
     AddSettingsPane(shared, *nav, "section.playerTab");
@@ -652,8 +613,6 @@ controls::StackPanel BuildAmpifyPage(UiService::Shared& shared) {
                       AddSettingsGroup(shared, *nav, "Reliability", "section.reliability", "section.reliabilityHelp"),
                       uirender::TweakGroup::Reliability);
     controls::StackPanel helpRows = AddSettingsGroup(shared, *nav, "Help", "mods.help", "");
-    AddWhatsNewRow(shared, *nav, helpRows);
-    AddTweakRow(shared, *nav, helpRows, uirender::KitUpdateChoice(shared.kit));
     AddSettingsRow(*nav, helpRows, FolderRow(shared), TextOf("mods.folder", "mods.folderHelp"));
     AddSettingsRow(*nav, helpRows, ReportRow(shared), TextOf("mods.report", "mods.reportHelp"));
 
@@ -728,12 +687,11 @@ void WatchSettingsPage(UiService::Shared& shared, const std::shared_ptr<WindowCo
 
 namespace {
 
-// Ampify's logo, the puzzle piece of the sidebar entry (apps/marketplace/main.js).
+// Jam's jar: a lid, and the jar under it with its label cut out.
 constexpr char kAmpifyIcon[] =
-    "<svg viewBox=\"0 0 64 64\"><path d=\"M12.3 13L19 13C21.5 13 22.25 11.25 20.75 9.25C17.75 5 20.5 .75 26 .75"
-    "C31.5 .75 34.25 5 31.25 9.25C29.75 11.25 30.5 13 33 13L39.7 13A11.3 11.3 0 0 1 51 24.3L51 31C51 33.5 52.75 34.25"
-    " 54.75 32.75C59 29.75 63.25 32.5 63.25 38C63.25 43.5 59 46.25 54.75 43.25C52.75 41.75 51 42.5 51 45L51 51.7"
-    "A11.3 11.3 0 0 1 39.7 63L12.3 63A11.3 11.3 0 0 1 1 51.7L1 24.3A11.3 11.3 0 0 1 12.3 13Z\"/></svg>";
+    "<svg viewBox=\"0 0 64 64\"><path d=\"M16 3L48 3A5 5 0 0 1 53 8L53 12A3 3 0 0 1 50 15L14 15A3 3 0 0 1 11 12L11 8"
+    "A5 5 0 0 1 16 3ZM15 19L49 19C54 22 57 26 57 32L57 52A9 9 0 0 1 48 61L16 61A9 9 0 0 1 7 52L7 32C7 26 10 22 15 19Z"
+    "M17 33L17 49L47 49L47 33Z\"/></svg>";
 
 // The index of the node named `name` (the title of one of Apple's rows, such as "PlaybackNavigationViewItem").
 std::optional<int> FindNamed(const std::vector<ProbeNode>& nodes, std::string_view name) {
@@ -789,7 +747,7 @@ controls::Button BuildSettingsEntry(UiService::Shared& shared, const controls::B
     }
     controls::StackPanel texts;
     texts.Padding(xaml::Thickness{0, 12, 0, 12});
-    texts.Children().Append(TextLike(titleModel, "Ampify"));
+    texts.Children().Append(TextLike(titleModel, "Jam"));
     texts.Children().Append(TextLike(textModel, i18n::Text("settings.entryHelp")));
     controls::Grid::SetColumn(texts, 1);
     content.Children().Append(texts);
@@ -806,7 +764,7 @@ controls::Button BuildSettingsEntry(UiService::Shared& shared, const controls::B
     entry.BorderThickness(playback.BorderThickness());
     entry.CornerRadius(playback.CornerRadius());
     entry.Content(content);
-    Name(entry, "AMPIFY_SettingsEntry", "Ampify");
+    Name(entry, "AMPIFY_SettingsEntry", "Jam");
     automation::AutomationProperties::SetHelpText(entry, Wide(i18n::Text("settings.entryHelp")));
 
     UiModel* model = &shared.model;

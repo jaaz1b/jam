@@ -1,0 +1,148 @@
+name: Jam for Apple Music
+
+# Builds Jam for Apple Music, tries it on a Windows machine with the real Apple Music, and publishes a prerelease
+# jam-apple-music-v2.0.<run>. Pushes to jam-apple-music only.
+
+on:
+  push:
+    branches: [jam-apple-music]
+    paths-ignore: ['docs/**', 'knowledge/**', 'README.md', 'android/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jam-apple-music
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build ccache python3-jsonschema
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: jam-am-linux-${{ github.sha }}
+          restore-keys: jam-am-linux-
+      - name: C++ tests
+        run: |
+          cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build build-linux --target ampify_tests ampify
+          ./build-linux/ampify_tests
+      - name: Extension and theme tests
+        run: |
+          node --test tools/test_examples.mjs
+          python3 tools/make_jam_themes.py && git diff --exit-code themes
+          for theme in themes/jam*; do ./build-linux/ampify theme check "$theme" | tail -1 | grep -q 'usable' || { echo "::error::$theme"; exit 1; }; done
+
+  build:
+    name: Build (${{ matrix.variant }})
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        include:
+          - {variant: release, bench: 'OFF', targets: ampify_launcher ampify_kernel ampify_setup ampify}
+          - {variant: bench, bench: 'ON', targets: ampify_launcher ampify_kernel ampify}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version 2.0.<run>
+        shell: pwsh
+        run: |
+          $file = 'facts/release.json'
+          (Get-Content $file -Raw) -replace '"version": "2\.0\.0"', '"version": "2.0.${{ github.run_number }}"' | Set-Content $file -NoNewline -Encoding utf8
+      - uses: ./.github/actions/msvc-setup
+        with:
+          cache-name: jam-am-${{ matrix.variant }}
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DAMPIFY_XAML=ON -DAMPIFY_BENCH=${{ matrix.bench }} -DAMPIFY_BUILD_TESTS=OFF -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded "-DAMPIFY_WINAPPSDK_INCLUDE=$env:WASDK_INCLUDE"
+          if ($LASTEXITCODE -ne 0) { throw 'configuration failed' }
+          cmake --build build --parallel --target ${{ matrix.targets }}
+          if ($LASTEXITCODE -ne 0) { throw 'build failed' }
+      - uses: ./.github/actions/msvc-cache-save
+        if: always()
+        continue-on-error: true
+        with:
+          cache-name: jam-am-${{ matrix.variant }}
+      - shell: pwsh
+        run: ./scripts/bench-kit.ps1 -Variant ${{ matrix.variant }} -ReleaseBuild build -BenchBuild build -Out msvc-kit
+      - uses: actions/upload-artifact@v5
+        with:
+          name: kit-${{ matrix.variant }}
+          path: msvc-kit
+          if-no-files-found: error
+          retention-days: 7
+
+  bench:
+    name: Try it on Apple Music (${{ matrix.name }})
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: speed, cases: 'speed'}
+          - {name: basics, cases: 'background-launch,safe-mode,ui-inspector'}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: kit-*
+          path: dist-msvc
+          merge-multiple: true
+      - shell: pwsh
+        run: ./bench/windows/run-bench.ps1 -KitRoot dist-msvc -RepoRoot . -OutputRoot results -Only "${{ matrix.cases }}"
+      - if: ${{ !cancelled() }}
+        shell: bash
+        run: cat results/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: bench-${{ matrix.name }}
+          path: results
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish:
+    name: Publish
+    needs: [tests, build, bench]
+    if: ${{ !cancelled() && needs.tests.result == 'success' && needs.build.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: kit-release
+          path: kit
+      - uses: actions/download-artifact@v5
+        continue-on-error: true
+        with:
+          pattern: bench-*
+          path: bench-results
+      - name: Package
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
+        run: |
+          sed -i 's/"version": "2\.0\.0"/"version": "2.0.${{ github.run_number }}"/' facts/release.json
+          python3 scripts/lastfm-keys.py extensions/jam-lastfm/main.js
+          bash scripts/package.sh --msvc kit --commit "$GITHUB_SHA"
+          (cd bench-results 2>/dev/null && zip -qr ../dist/test-results.zip . -x '*/dumps/*') || true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ok="Tried on the real Apple Music on GitHub's Windows."
+          [ "${{ needs.bench.result }}" = success ] || ok="NOT READY: the try-out on the real Apple Music failed, see test-results.zip."
+          gh release create "jam-apple-music-v2.0.${{ github.run_number }}" dist/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Jam for Apple Music 2.0.${{ github.run_number }}" \
+            --notes "$ok Unzip the whole folder, then run jam_setup.exe. Based on Ampify by Shirowwww (PolyForm Noncommercial 1.0.0): free, noncommercial use only."

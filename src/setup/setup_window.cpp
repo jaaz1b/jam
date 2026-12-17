@@ -196,7 +196,7 @@ void Window::State::Build(const Page& next) {
     elements.clear();
     hover = nullptr;
     page = next;
-    elements.push_back({Kind::Header, kHeaderId, L"Ampify " + version});
+    elements.push_back({Kind::Header, kHeaderId, L"Jam for Apple Music " + version});
     elements.push_back({Kind::Title, kTitleId, page.title});
     if (!page.text.empty()) elements.push_back({Kind::Text, kTextId, page.text});
     for (size_t i = 0; i < page.notices.size(); i++) {
@@ -497,7 +497,7 @@ Window::Window(const std::wstring& version) : m_state(std::make_unique<State>())
     windowClass.hIconSm = ampify::win::AmpifyIcon(false);
     RegisterClassExW(&windowClass);
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
-    state.window = CreateWindowExW(0, kWindowClass, L"Ampify", style, CW_USEDEFAULT, CW_USEDEFAULT, 0, 0, nullptr,
+    state.window = CreateWindowExW(0, kWindowClass, L"Jam for Apple Music", style, CW_USEDEFAULT, CW_USEDEFAULT, 0, 0, nullptr,
                                    nullptr, windowClass.hInstance, &state);
     state.dpi = GetDpiForWindow(state.window);
     // A dark title bar whose colour runs into the page (the colour attribute exists from Windows 11).

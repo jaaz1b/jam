@@ -1124,8 +1124,10 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
     };
     CHECK((keysOf(TweakGroup::Window) == std::vector<std::string>{"apple.topbar",
                                                                   "ampify.entry",
-                                                                  "apple.marquee", "apple.close",
+                                                                  "apple.marquee",
                                                                   "apple.notifications", "apple.albumClick", "apple.libraryStatus"}));
+    CHECK((keysOf(TweakGroup::Speed) ==
+           std::vector<std::string>{"speed.motion", "apple.close", "speed.prelaunch", "speed.warmup", "speed.power"}));
     CHECK((keysOf(TweakGroup::Player) ==
            std::vector<std::string>{"apple.fullscreen", "apple.playerControls", "apple.lyricsBefore",
                                     "apple.lyricsAfter", "apple.lyricsFill", "apple.lyricsEmphasis",
@@ -1134,7 +1136,7 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
            std::vector<std::string>{"apple.network", "apple.proxy", "apple.orphanAgent", "apple.watchdog"}));
     auto allChoices = [&kit] {
         std::vector<TweakChoice> all;
-        for (TweakGroup group : {TweakGroup::Window, TweakGroup::Player, TweakGroup::Reliability}) {
+        for (TweakGroup group : {TweakGroup::Speed, TweakGroup::Window, TweakGroup::Player, TweakGroup::Reliability}) {
             std::vector<TweakChoice> part = AppleTweakChoices(kit, group);
             all.insert(all.end(), part.begin(), part.end());
         }
@@ -1146,6 +1148,7 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
         return found == choices.end() ? TweakChoice{} : *found;
     };
     CHECK(card("apple.proxy").value == "system" && card("apple.proxy").options.size() == 2);  // off by default
+    CHECK(card("speed.motion").value == "instant" && card("speed.prelaunch").value == "off");
     CHECK(card("apple.orphanAgent").value == "on");
     CHECK(card("apple.watchdog").value == "on" && card("apple.watchdog").options.size() == 2);
     CHECK(card("apple.fullscreen").value == "screen" && card("apple.fullscreen").options.size() == 3);

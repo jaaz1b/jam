@@ -185,8 +185,8 @@ TEST_CASE(Loader_ExposeApiOffKeepsEveryScriptOff) {
 
 TEST_CASE(Loader_AnElementThatShipsWithTheKitStartsUntilTurnedOff) {
     ScratchDir root("bundled");
-    WriteElement(root / "extensions", "now-playing", {.id = "now-playing"}, R"(Ampify.log("np");)");
-    WriteElement(root / "apps", "marketplace", {.id = "marketplace", .kind = "app"}, R"(Ampify.log("market");)");
+    WriteElement(root / "extensions", "jam-discord", {.id = "jam-discord"}, R"(Ampify.log("np");)");
+    WriteElement(root / "apps", "jam-menu", {.id = "jam-menu", .kind = "app"}, R"(Ampify.log("market");)");
     WriteElement(root / "apps", "page", {.id = "page", .kind = "app"}, R"(Ampify.log("page");)");
 
     ampify::test::KernelFixture k(root, "extensions");
@@ -195,13 +195,13 @@ TEST_CASE(Loader_AnElementThatShipsWithTheKitStartsUntilTurnedOff) {
 
     // a new install: no key written yet
     k.hosts.StartAll(k.settings);
-    CHECK(k.hosts.StateOf("now-playing") == ampify::ExtensionState::Running);
-    CHECK(k.hosts.StateOf("app:marketplace") == ampify::ExtensionState::Running);
+    CHECK(k.hosts.StateOf("jam-discord") == ampify::ExtensionState::Running);
+    CHECK(k.hosts.StateOf("app:jam-menu") == ampify::ExtensionState::Running);
     CHECK(k.hosts.StateOf("app:page") == ampify::ExtensionState::Off);  // a community app waits for the user
 
-    k.settings.SetBool("apps.marketplace.enabled", false);  // what `ampify app disable marketplace` writes
-    k.loader.Restart("app:marketplace", k.settings);
-    CHECK(k.hosts.StateOf("app:marketplace") == ampify::ExtensionState::Off);
+    k.settings.SetBool("apps.jam-menu.enabled", false);  // what `ampify app disable jam-menu` writes
+    k.loader.Restart("app:jam-menu", k.settings);
+    CHECK(k.hosts.StateOf("app:jam-menu") == ampify::ExtensionState::Off);
     k.hosts.StopAll();
 }
 

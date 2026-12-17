@@ -13,6 +13,7 @@
 #include <winrt/Microsoft.UI.Windowing.h>
 
 #include "../core/i18n.hpp"
+#include "background.hpp"
 #include "xaml_chrome.hpp"
 
 namespace ampify::win {
@@ -35,6 +36,7 @@ std::atomic<HWND> g_tray{nullptr};  // hidden window that receives the icon's me
 std::atomic<bool> g_iconShown{false};
 bool g_quitting = false;  // interface thread: the menu's Quit lets the next WM_CLOSE through
 bool g_hookFailed = false;  // interface thread
+bool g_prelaunched = false;  // interface thread: the window opened at sign-in was hidden
 UINT g_taskbarCreated = 0;
 Journal* g_journal = nullptr;
 
@@ -197,18 +199,42 @@ bool Hook(HWND main) {
     return true;
 }
 
+// The launcher started Apple Music at sign-in to have it ready (speed.prelaunch): true until its window was hidden once.
+bool PrelaunchPending() {
+    static bool pending = [] {
+        HANDLE asked = OpenEventW(SYNCHRONIZE, FALSE, kPrelaunchEvent);
+        if (asked) CloseHandle(asked);
+        return asked != nullptr;
+    }();
+    return pending && !g_prelaunched;
+}
+
+void HidePrelaunched() {
+    if (!IsWindowVisible(g_main)) return;  // not shown yet: at the next refresh
+    g_prelaunched = true;
+    HideToTray();
+    Log(g_iconShown ? "opened at sign-in, waiting in the notification area" : "opened at sign-in, its window stays");
+    if (!g_iconShown) return;
+    if (HANDLE done = OpenEventW(EVENT_MODIFY_STATE, FALSE, kPrelaunchDoneEvent)) {
+        SetEvent(done);
+        CloseHandle(done);
+    }
+}
+
 }  // namespace
 
 void FollowCloseRule(const xaml::Window& mainWindow, bool toTray, Journal& journal) noexcept {
     try {
         g_journal = &journal;
-        if (!toTray && !g_main) return;  // never on: Apple Music's window stays untouched
+        const bool prelaunch = PrelaunchPending();
+        if (!toTray && !g_main && !prelaunch) return;  // never on: Apple Music's window stays untouched
         HWND main = WindowHandle(mainWindow);
         if (!main || g_hookFailed) return;
         if (main != g_main && !Hook(main)) {
             g_hookFailed = true;  // tried once: the log says why
             return;
         }
+        if (prelaunch) HidePrelaunched();
         bool was = g_toTray.exchange(toTray);
         if (was == toTray) return;
         if (!toTray && g_iconShown) ShowAgain();

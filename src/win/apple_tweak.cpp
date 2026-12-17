@@ -13,6 +13,7 @@
 #include "sharp_artwork.hpp"
 #include "sidebar_hover.hpp"
 #include "sidebar_width.hpp"
+#include "speed.hpp"
 #include "text_marquee.hpp"
 #include "topbar_search.hpp"
 #include "user_order.hpp"
@@ -37,6 +38,7 @@ struct AppleTweak {
 // The order is the one of the keeps: the sidebar folds Apple's NavigationView first, and the top bar then takes the
 // search field out of the folded pane's ClosedCompact state, which the fold has put in place (topbar_search.cpp).
 constexpr AppleTweak kTweaks[] = {
+    {[](const uirender::AppleTweaks& t, Journal& journal) { SetInstantMotion(t.instantMotion, journal); }, nullptr},
     {nullptr, KeepBarArtworkJournal},
     {nullptr, KeepDisplayLinks},
     {nullptr, KeepMixGlow},

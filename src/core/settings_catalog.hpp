@@ -96,6 +96,11 @@ inline constexpr char kAlbumClickKey[] = "apple.albumClick";
 // row, to see at a glance which songs of an artist or a list are in the library (always) (win/library_status.cpp).
 inline constexpr char kLibraryStatusKey[] = "apple.libraryStatus";
 inline constexpr char kKitUpdateKey[] = "kit_update";
+// Jam: what makes Apple Music answer faster (win/speed.hpp, launcher/warm_up.hpp).
+inline constexpr char kSpeedMotionKey[] = "speed.motion";
+inline constexpr char kSpeedPowerKey[] = "speed.power";
+inline constexpr char kSpeedWarmKey[] = "speed.warmup";
+inline constexpr char kSpeedPrelaunchKey[] = "speed.prelaunch";
 inline constexpr char kEntryKey[] = "ampify.entry";
 inline constexpr char kGlassChoiceKey[] = "theme.glass";
 

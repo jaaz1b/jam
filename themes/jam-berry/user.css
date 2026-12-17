@@ -1,0 +1,71 @@
+/* Made by tools/make_jam_themes.py: change it there. Plain colours in place of Apple's acrylic layers, which the
+   graphics card blurs again at every frame of a scroll. */
+
+.window,
+.sidebar,
+.sidebar-column,
+.playbar {
+    background: $SolidBackgroundFillColorBaseBrush;
+}
+
+.navigation,
+.main-column,
+.content-background {
+    background: transparent;
+}
+
+.main-column,
+.playbar {
+    border-width: 0;
+}
+
+.playbar-controls,
+.now-playing,
+.playbar-extras {
+    background: transparent;
+}
+
+.frost {
+    visibility: collapsed;
+}
+
+.content,
+.page,
+.settings-page,
+.lyrics-panel,
+.search-header,
+.list-header,
+.sticky-header-background {
+    background: $ApplicationPageBackgroundThemeBrush;
+}
+
+.lcd,
+.settings-card,
+.menu,
+.flyout,
+.tooltip {
+    background: $CardBackgroundFillColorDefaultBrush;
+}
+
+.lcd {
+    corner-radius: 8px;
+}
+
+.volume-slider,
+.scrubber {
+    color: $AccentFillColorDefaultBrush;
+    background: $ControlFillColorDefaultBrush;
+}
+
+.volume-slider Thumb,
+.scrubber Thumb {
+    background: $TextFillColorPrimaryBrush;
+}
+
+.album-artist {
+    color: $AccentTextFillColorPrimaryBrush;
+}
+
+.now-playing-indicator {
+    color: $AccentFillColorDefaultBrush;
+}

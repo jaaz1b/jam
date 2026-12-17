@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "id": "jam-gruvbox",
+  "name": "Gruvbox",
+  "version": "1.0.0",
+  "kind": "theme",
+  "author": "Jam",
+  "description": "Retro groove, warm and earthy.",
+  "kitApi": "1.0",
+  "colors": "colors.ini",
+  "defaultScheme": "Dark",
+  "tags": [
+    "dark",
+    "light-weight"
+  ]
+}

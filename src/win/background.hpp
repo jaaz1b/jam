@@ -15,10 +15,16 @@ namespace ampify::win {
 
 inline constexpr wchar_t kBackgroundArgument[] = L"--background";
 inline constexpr wchar_t kRegisterArgument[] = L"--register";
+inline constexpr wchar_t kSignInArgument[] = L"--sign-in";  // beside --register when Windows runs it at sign-in
 
 // The value under HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run that starts the background launcher.
 inline constexpr wchar_t kRunKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-inline constexpr wchar_t kRunValue[] = L"Ampify";
+inline constexpr wchar_t kRunValue[] = L"JamForAppleMusic";
+
+// speed.prelaunch: set while the launcher starts Apple Music at sign-in; Jam's kernel in it then hides the window in the
+// notification area, once, and sets the second one (src/launcher/warm_up.cpp, close_to_tray.cpp).
+inline constexpr wchar_t kPrelaunchEvent[] = L"Local\\JamAppleMusicPrelaunch";
+inline constexpr wchar_t kPrelaunchDoneEvent[] = L"Local\\JamAppleMusicPrelaunchDone";
 
 // One background launcher per session: it holds this mutex, and stops when this event is set.
 inline constexpr wchar_t kBackgroundMutex[] = L"Local\\AmpifyBackground";

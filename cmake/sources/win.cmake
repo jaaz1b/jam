@@ -4,7 +4,7 @@ list(APPEND AMPIFY_WIN_SOURCES src/win/win_common.cpp src/win/package.cpp src/wi
     src/win/ui_thread.cpp src/win/kit_command.cpp src/win/wic_image.cpp src/win/video_gif.cpp src/win/background.cpp
     src/win/toast_hold.cpp src/win/package_debug.cpp src/win/network_fix.cpp src/win/audio/audio_sharing.cpp
     src/win/audio/audio_hooks.cpp src/win/audio/player_volume.cpp src/win/audio/player_rate.cpp src/win/audio/output_record.cpp
-    src/win/ui_watchdog.cpp src/win/reliability_watch.cpp src/win/kit_watch.cpp)
+    src/win/ui_watchdog.cpp src/win/reliability_watch.cpp src/win/kit_watch.cpp src/win/speed.cpp)
 
 list(APPEND AMPIFY_KERNEL_SOURCES src/kernel/kernel.cpp)
 
@@ -23,6 +23,7 @@ list(APPEND AMPIFY_XAML_SOURCES src/win/xaml_backend.cpp src/win/xaml_artwork.cp
 
 list(APPEND AMPIFY_LAUNCHER_SOURCES
     src/launcher/launcher.cpp
-    src/launcher/injection.cpp)
+    src/launcher/injection.cpp
+    src/launcher/warm_up.cpp)
 
 list(APPEND AMPIFY_SETUP_SOURCES src/setup/setup.cpp)

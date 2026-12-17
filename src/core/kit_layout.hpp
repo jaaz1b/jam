@@ -9,6 +9,7 @@
 
 #include "element_ref.hpp"
 #include "release_facts.hpp"
+#include "settings.hpp"
 
 namespace ampify {
 
@@ -16,8 +17,8 @@ namespace ampify {
 inline constexpr std::string_view kShortcutFile = "Apple Music with Ampify.lnk";
 
 // Uninstall entry under HKEY_CURRENT_USER, so the kit shows in Settings > Apps.
-inline constexpr std::string_view kUninstallKey = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Ampify";
-inline constexpr std::string_view kDisplayName = "Ampify for Apple Music";
+inline constexpr std::string_view kUninstallKey = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\JamForAppleMusic";
+inline constexpr std::string_view kDisplayName = "Jam for Apple Music";
 
 // The files that make up the installed kit, in the order they are copied.
 std::vector<std::string_view> InstalledFiles();
@@ -61,6 +62,11 @@ constexpr bool IsBuiltInExtension(std::string_view id) {
 // Copies the bundled elements from <package>\examples into the data folder `kit`, each in place of the copy already
 // there. Returns one line per element left as it was, such as one missing from the package.
 std::vector<std::string> InstallBundledElements(const std::filesystem::path& package, const std::filesystem::path& kit);
+
+// Jam's own choices, written to settings.txt at each install for the keys it does not hold yet: the Jam theme, Discord
+// on, closing to the notification area, plain colours in place of glass, no wait for a proxy, no self-update. Returns
+// how many were written.
+int FillJamDefaults(Settings& settings);
 
 // The user's Path (entries separated by ';') with `folder` added at the end, so `ampify` works in any terminal. A Path
 // that already holds it, whatever the case or a trailing separator, comes back unchanged. Empty entries are dropped.

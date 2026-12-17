@@ -119,7 +119,7 @@ void Window::State::DrawHeader(const D2D1_SIZE_F& size) {
         if (icon) DestroyIcon(icon);
     }
     if (logo) target->DrawBitmap(logo.Get(), D2D1::RectF(0, 0, kLogo, kLogo), alpha);
-    const std::wstring name = L"Ampify";
+    const std::wstring name = L"Jam for Apple Music";
     float nameWidth = 0;
     Measure(brand.Get(), name, 1000, &nameWidth);
     Write(brand.Get(), name, D2D1::RectF(kLogo + 10, 0, size.width, size.height), kInk);

@@ -35,6 +35,7 @@
 #include "../win/network_fix.hpp"
 #include "../win/player_buttons.hpp"
 #include "../win/reliability_watch.hpp"
+#include "../win/speed.hpp"
 #include "../win/ui_watchdog.hpp"
 #include "../win/win_common.hpp"
 #include "../win/win_host.hpp"
@@ -202,6 +203,7 @@ DWORD WINAPI KernelMain(LPVOID) {
     // Before anything connects: the songs stuck at 0:00 where a server's IPv6 does not answer, the proxy detection
     // that waits for the network, and the timing of both for the freeze log.
     ampify::uirender::AppleTweaks tweaks = ampify::uirender::ReadAppleTweaks(settings);
+    ampify::win::InstallSpeed(journal, {tweaks.instantMotion, tweaks.fullPower}, role == ampify::ProcessRole::AppleMusic);
     ampify::win::InstallNetworkFixes(journal, {tweaks.ipv4First, tweaks.proxyNoAutodetect, tweaks.freezeLog});
 
     // Both processes load the JavaScript elements: an element tells them apart with Ampify.process.
@@ -295,6 +297,7 @@ DWORD WINAPI KernelMain(LPVOID) {
         ampify::SafeMode safeMode((kit / "state.txt").string());
         journal.Write(std::string("Healthy after 8 s: ") +
                       (safeMode.MarkHealthy() ? "safe mode count reset" : "state.txt not written"));
+        ampify::win::LogSpeed(journal);
     }
     return 0;
 }

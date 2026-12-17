@@ -4316,3 +4316,157 @@ for (const id of ["mini-player", "animated-cover"]) {
     }
   });
 }
+
+// --- Jam's own extensions (extensions/jam-discord, extensions/jam-lastfm) ---------------------------------------------
+
+const jam = (name) => {
+  const dir = join(examples, "..", "extensions", name);
+  return { manifest: JSON.parse(readFileSync(join(dir, "manifest.json"), "utf-8")), source: readFileSync(join(dir, "main.js"), "utf-8") };
+};
+const settleAll = async () => { for (let i = 0; i < 8; i++) await settle(); };
+const KEYS = { "api-key": "k".repeat(32), "api-secret": "s".repeat(32) };
+const posted = (world, method) => world.posts.map((p) => new URLSearchParams(p.body)).filter((p) => p.get("method") === method);
+
+test("jam-discord shows the song with the cover Apple's search finds, and its link", async () => {
+  const { manifest, source } = jam("jam-discord");
+  const fake = serviceAmpify(manifest);
+  fake.world.getAnswer = () => ({ status: 200, text: JSON.stringify({ results: [
+    { trackName: "Halo (Remix)", artistName: "Beyonce", collectionName: "Album", artworkUrl100: "https://a.mzstatic.com/r/100x100bb.jpg" },
+    { trackName: "Halo", artistName: "Beyoncé", collectionName: "Album", artworkUrl100: "https://a.mzstatic.com/h/100x100bb.jpg", trackViewUrl: "https://music.apple.com/us/album/halo/1?i=2&uo=4" },
+  ] }) });
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "Halo", "Beyoncé"), 200_000, 5000));
+  assert.equal(fake.world.activities.length, 0, "Discord waits for the cover");
+  await settleAll();
+  const shown = fake.world.activities.at(-1);
+  assert.equal(shown.largeImage, "https://a.mzstatic.com/h/600x600bb.jpg");
+  assert.equal(shown.details, "Halo");
+  assert.equal(shown.state, "Beyoncé");
+  assert.equal(shown.endMs - shown.startMs, 200_000);
+  assert.equal(shown.buttons[0].url, "https://music.apple.com/us/album/halo/1?i=2");
+});
+
+test("jam-discord asks Deezer for a song Apple's search lacks, and nobody again after that", async () => {
+  const { manifest, source } = jam("jam-discord");
+  const fake = serviceAmpify(manifest);
+  fake.world.getAnswer = (url) => (url.includes("deezer")
+    ? { status: 200, text: JSON.stringify({ data: [{ title: "Nights", artist: { name: "Frank Ocean" }, album: { title: "Blonde", cover_xl: "https://d.dzcdn.net/n.jpg" } }] }) }
+    : { status: 200, text: '{"results":[]}' });
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "Nights", "Frank Ocean", "Blonde"), 300_000));
+  await settleAll();
+  assert.equal(fake.world.activities.at(-1).largeImage, "https://d.dzcdn.net/n.jpg");
+  fake.emit("statechange", playing(song("1", "Nights", "Frank Ocean", "Blonde"), 300_000, 9000));
+  await settleAll();
+  assert.equal(fake.world.gets.length, 2);
+});
+
+test("jam-discord shows Jam's picture when no cover is found, uploads nothing, and clears on pause", async () => {
+  const { manifest, source } = jam("jam-discord");
+  const fake = serviceAmpify(manifest, { config: { "app-id": "123456789012345678" } });
+  fake.world.getAnswer = () => ({ status: 500, text: "" });
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "My demo", "Me"), 100_000));
+  await settleAll();
+  assert.match(fake.world.activities.at(-1).largeImage, /discord-asset-jam\.png$/);
+  assert.equal(fake.world.activities.at(-1).clientId, "123456789012345678");
+  assert.equal(fake.world.forms.length, 0);
+  const before = fake.world.cleared;
+  fake.emit("statechange", { ...playing(song("1", "My demo", "Me"), 100_000), playing: false });
+  assert.equal(fake.world.cleared, before + 1);
+});
+
+test("jam-lastfm signs in, then scrobbles a song heard for half its length, once", async () => {
+  const { manifest, source } = jam("jam-lastfm");
+  const fake = serviceAmpify(manifest, { config: KEYS });
+  fake.world.answers["auth.getToken"] = [{ status: 200, text: '{"token":"tok"}' }];
+  fake.world.answers["auth.getSession"] = [{ status: 403, text: '{"error":14}' }, { status: 200, text: '{"session":{"name":"zoe","key":"sess"}}' }];
+  runIn(source, fake.context);
+  await settleAll();
+  assert.match(fake.world.opened[0], /^https:\/\/www\.last\.fm\/api\/auth\/\?api_key=k+&token=tok$/);
+  fake.tick(5000); await settleAll();
+  fake.tick(5000); await settleAll();
+  assert.equal(fake.storage.get("session").key, "sess");
+
+  const started = fake.world.now;
+  // Apple gives the length a moment after the song.
+  fake.emit("trackchange", playing(song("1", "Halo", "Beyoncé"), 0));
+  fake.emit("statechange", playing(song("1", "Halo", "Beyoncé"), 200_000, 1000));
+  await settleAll();
+  assert.equal(posted(fake.world, "track.updateNowPlaying").length, 1);
+  fake.tick(60_000); await settleAll();
+  assert.equal(posted(fake.world, "track.scrobble").length, 0);
+  fake.tick(45_000); await settleAll();
+  fake.tick(45_000); await settleAll();
+  const sent = posted(fake.world, "track.scrobble");
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].get("track"), "Halo");
+  assert.equal(sent[0].get("sk"), "sess");
+  assert.equal(Number(sent[0].get("timestamp")), Math.floor(started / 1000));
+  const plain = [...sent[0]].filter(([name]) => !["format", "api_sig"].includes(name)).sort(([a], [b]) => (a < b ? -1 : 1));
+  const expected = createHash("md5").update(plain.map(([n, v]) => n + v).join("") + KEYS["api-secret"], "utf8").digest("hex");
+  assert.equal(sent[0].get("api_sig"), expected);
+  assert.deepEqual(fake.storage.get("pending"), []);
+});
+
+test("jam-lastfm counts paused time out, and a repeated song again", async () => {
+  const { manifest, source } = jam("jam-lastfm");
+  const storage = new Map([["session", { name: "zoe", key: "sess" }]]);
+  const fake = serviceAmpify(manifest, { config: KEYS, storage });
+  runIn(source, fake.context);
+  const halo = (positionMs, on = true) => ({ ...playing(song("1", "Halo", "Beyoncé"), 100_000, positionMs), playing: on });
+  fake.emit("trackchange", halo(0));
+  fake.world.now += 30_000;
+  fake.emit("statechange", halo(30_000, false));
+  fake.tick(600_000);
+  assert.equal(posted(fake.world, "track.scrobble").length, 0);
+  fake.emit("statechange", halo(30_000));
+  fake.world.now += 30_000;
+  fake.emit("statechange", halo(60_000));
+  await settleAll();
+  assert.equal(posted(fake.world, "track.scrobble").length, 1);
+  fake.world.now += 40_000;
+  fake.emit("statechange", halo(500));
+  fake.world.now += 55_000;
+  fake.emit("statechange", halo(55_000));
+  await settleAll();
+  assert.equal(posted(fake.world, "track.scrobble").length, 2);
+});
+
+test("jam-lastfm keeps plays while offline and sends them later, in order", async () => {
+  const { manifest, source } = jam("jam-lastfm");
+  const storage = new Map([["session", { name: "zoe", key: "sess" }],
+    ["pending", [{ artist: "A", track: "One", timestamp: 1, duration: 100 }, { artist: "B", track: "Two", timestamp: 2, duration: 100 }]]]);
+  const fake = serviceAmpify(manifest, { config: KEYS, storage });
+  fake.world.answers["track.scrobble"] = [{ status: 0, text: "" }, { status: 200, text: "{}" }];
+  runIn(source, fake.context);
+  await settleAll();
+  assert.equal(fake.storage.get("pending").length, 2);
+  fake.tick(300_000); await settleAll();
+  assert.deepEqual(posted(fake.world, "track.scrobble").map((p) => p.get("track")), ["One", "One", "Two"]);
+  assert.equal(fake.storage.get("pending").length, 0);
+});
+
+test("jam-lastfm says so when Last.fm ended the session, and keeps the play", async () => {
+  const { manifest, source } = jam("jam-lastfm");
+  const storage = new Map([["session", { name: "zoe", key: "old" }], ["pending", [{ artist: "A", track: "One", timestamp: 1 }]]]);
+  const fake = serviceAmpify(manifest, { config: KEYS, storage });
+  fake.world.answers["track.scrobble"] = [{ status: 403, text: '{"error":9,"message":"Invalid session key"}' }];
+  runIn(source, fake.context);
+  await settleAll();
+  assert.equal(fake.storage.has("session"), false);
+  assert.equal(fake.storage.get("pending").length, 1);
+  assert.match(fake.world.notes.at(-1).text, /signed Jam out/);
+});
+
+test("jam-lastfm without a key asks for one once and sends nothing", async () => {
+  const { manifest, source } = jam("jam-lastfm");
+  const storage = new Map();
+  for (let start = 0; start < 2; start++) {
+    const fake = serviceAmpify(manifest, { storage });
+    runIn(source, fake.context);
+    await settleAll();
+    assert.equal(fake.world.posts.length, 0);
+    assert.equal(fake.world.notes.length, start === 0 ? 1 : 0);
+  }
+});

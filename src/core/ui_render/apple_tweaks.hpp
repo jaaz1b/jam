@@ -32,6 +32,9 @@ constexpr bool PlayerReplacesMain(PlayerMode mode, bool mainVisible, bool mainMi
 }
 
 struct AppleTweaks {
+    // Jam: Apple Music's animations skipped, its processes never slowed down to save power (win/speed.hpp).
+    bool instantMotion = true;
+    bool fullPower = true;
     NotificationRule notifications = NotificationRule::Apple;
     PlayerMode player = PlayerMode::Window;
     // Closing the window hides it behind an icon of the notification area; the music goes on (win/close_to_tray.cpp).
@@ -96,7 +99,7 @@ struct TweakChoice {
 };
 // The sections of Ampify's settings page that hold Apple Music's own behaviour: the window (sidebar, top bar, Ampify's
 // entry, long texts, closing, notifications), the full-screen player, and the network and reliability fixes.
-enum class TweakGroup { Window, Player, Reliability };
+enum class TweakGroup { Speed, Window, Player, Reliability };
 std::vector<TweakChoice> AppleTweakChoices(const std::filesystem::path& kit, TweakGroup group);
 
 // New releases of Ampify (kit_update): installed on their own while Apple Music is closed, after a question, or never.

@@ -426,6 +426,21 @@ TEST_CASE(Element_ExamplesStartWithTheirOwnPermissions) {
     }
 }
 
+TEST_CASE(Element_JamExtensionsStartWithTheirOwnPermissions) {
+    const std::pair<const char*, const char*> kElements[] = {
+        {"extensions", "jam-discord"}, {"extensions", "jam-lastfm"}, {"apps", "jam-menu"}};
+    for (const auto& [folder, name] : kElements) {
+        Fixture f;
+        ampify::test::ShippedElement shipped(folder, name);
+        CHECK(shipped.manifest.has_value());
+        if (!shipped.manifest) continue;
+        ampify::ScriptExtension element(*shipped.manifest, shipped.dir, f.host, f.journal, f.clock());
+        CHECK(element.Start());
+        CHECK(element.lastError().empty());
+        element.Stop();
+    }
+}
+
 TEST_CASE(Element_MainMayBeAModuleThatImportsItsOwnFiles) {
     ampify::test::ElementFolder folder({.id = "module-main", .name = "Module", .extra = R"("type":"module")"},
                                        "import { greet } from './lib/greet.js';\nAmpify.log(greet('module'));\n");

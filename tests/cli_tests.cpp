@@ -628,12 +628,12 @@ TEST_CASE(Kit_ListsValidElementsAndSkipsWorkInProgress) {
 
 TEST_CASE(Kit_TheElementsThatShipWithTheKitAreOnUntilTurnedOff) {
     ampify::Settings settings;  // a new install: no key written yet
-    CHECK(ampify::IsEnabled(settings, "app", "marketplace"));
-    CHECK(ampify::IsEnabled(settings, "extension", "now-playing"));
+    CHECK(ampify::IsEnabled(settings, "app", "jam-menu"));
+    CHECK(ampify::IsEnabled(settings, "extension", "jam-discord"));
     CHECK(!ampify::IsEnabled(settings, "app", "lyrics"));
 
-    ampify::SetEnabled(settings, "app", "marketplace", false);
-    CHECK(!ampify::IsEnabled(settings, "app", "marketplace"));
+    ampify::SetEnabled(settings, "app", "jam-menu", false);
+    CHECK(!ampify::IsEnabled(settings, "app", "jam-menu"));
 }
 
 TEST_CASE(Kit_EnableAndDisableWriteTheRightKeys) {

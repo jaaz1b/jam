@@ -109,16 +109,16 @@ TEST_CASE(I18n_PreferredLocaleIsTheSettingThenTheSystemThenEnglish) {
 
 TEST_CASE(I18n_TheInstallerTextsAreInEveryLanguage) {
     ampify::test::LanguageScope scope("en");
-    CHECK(ampify::i18n::Text("setup.installedTitle") == "Ampify is installed");
+    CHECK(ampify::i18n::Text("setup.installedTitle") == "Jam is installed");
     CHECK(ampify::i18n::Text("setup.fileMissing", {{"name", "x"}}) ==
           "A file is missing next to the installer: x\n\nExtract the whole zip first, then run the installer again.");
     CHECK(ampify::i18n::Text("setup.untested", {{"version", "1.2.3.4"}}).rfind("Apple Music 1.2.3.4 has not", 0) == 0);
     ampify::i18n::SetLanguage("fr");
-    CHECK(ampify::i18n::Text("setup.installedTitle") == "Ampify est installé");
+    CHECK(ampify::i18n::Text("setup.installedTitle") == "Jam est installé");
     CHECK(ampify::i18n::Text("setup.deleteData", {{"folder", "C:\\A"}}) ==
           "Supprimer aussi vos thèmes, réglages et extensions (C:\\A)");
     ampify::i18n::SetLanguage("zh");
-    CHECK(ampify::i18n::Text("setup.installedTitle") == "Ampify 已安装");
+    CHECK(ampify::i18n::Text("setup.installedTitle") == "Jam 已安装");
 }
 
 TEST_CASE(I18n_TheListedLanguagesAreTheOnesWithATable) {

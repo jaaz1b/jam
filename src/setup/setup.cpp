@@ -39,6 +39,7 @@
 #include "../core/i18n.hpp"
 #include "../core/journal.hpp"
 #include "../core/kit_layout.hpp"
+#include "../core/settings.hpp"
 #include "../core/version_gate.hpp"
 #include "../core/version_list.hpp"
 #include "../win/background.hpp"
@@ -568,7 +569,13 @@ InstallRun RunInstall(const fs::path& source, const fs::path& target, Steps<Inst
     std::vector<std::string> notInstalled = ampify::InstallBundledElements(source, ampify::win::KitDirectory());
     for (const std::string& line : notInstalled) log.Write("Not installed: " + line);
     run.bundledOk = notInstalled.empty();
-    if (run.bundledOk) log.Write("Marketplace and playback guard installed in the Ampify folder");
+    if (run.bundledOk) log.Write("Themes and extensions installed in the Jam folder");
+    std::string settingsError;
+    int defaults = 0;
+    const bool settled = ampify::Settings::UpdateFile(
+        (ampify::win::KitDirectory() / "settings.txt").string(),
+        [&defaults](ampify::Settings& settings) { defaults = ampify::FillJamDefaults(settings); }, settingsError);
+    log.Write(settled ? "Settings: " + std::to_string(defaults) + " default(s) written" : "Settings not written: " + settingsError);
     RemoveOldShortcut(log);
     log.Write(UpdateUserPath(target, true) ? "Install folder in the user's Path: ampify works in a new terminal"
                                            : "Could not add the install folder to the user's Path");
@@ -608,7 +615,7 @@ int Install(bool silent) {
     Log log(ampify::win::JournalFile("install.log"));
     fs::path source = ampify::win::ExecutablePath().parent_path();
     fs::path target = ampify::win::InstallDirectory();
-    log.Write("Installing Ampify " + std::string(ampify::kKitVersion) + " from " + ampify::win::ToUtf8(source.wstring()));
+    log.Write("Installing Jam for Apple Music " + std::string(ampify::kKitVersion) + " from " + ampify::win::ToUtf8(source.wstring()));
     std::optional<Window> window;
     if (!silent) window.emplace(ampify::win::FromUtf8(ampify::kKitVersion));
 
@@ -833,7 +840,7 @@ int Uninstall(bool silent, bool purgeFlag) {
     }
 
     Log log(deleteData ? fs::path() : ampify::win::JournalFile("uninstall.log"));
-    log.Write("Uninstalling Ampify " + std::string(ampify::kKitVersion) + (deleteData ? " (data deleted)" : " (data kept)"));
+    log.Write("Uninstalling Jam for Apple Music " + std::string(ampify::kKitVersion) + (deleteData ? " (data deleted)" : " (data kept)"));
     std::vector<UninstallStep> order = UninstallOrder(appleMusicOpen, deleteData);
     UninstallRun run;
     RunSteps(window, StepsPage(Tr("setup.uninstalling"), UninstallLabels(order)), [&](Progress& progress) {

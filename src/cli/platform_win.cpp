@@ -308,7 +308,7 @@ std::optional<bool> Balloon(const std::string& title, const std::string& text, D
     icon.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE;
     icon.uCallbackMessage = kNoticeMessage;
     icon.hIcon = win::AmpifyIcon(false);
-    wcsncpy_s(icon.szTip, L"Ampify", _TRUNCATE);
+    wcsncpy_s(icon.szTip, L"Jam", _TRUNCATE);
     std::optional<bool> clicked;
     if (Shell_NotifyIconW(NIM_ADD, &icon)) {
         // The balloon goes in a second call, on an icon the shell already shows.

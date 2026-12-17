@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <system_error>
+#include <utility>
 
+#include "settings_catalog.hpp"
 #include "text_util.hpp"
 
 namespace ampify {
@@ -89,6 +91,19 @@ std::vector<std::string> InstallBundledElements(const std::filesystem::path& pac
         if (error) failures.push_back(element + ": " + error.message());
     }
     return failures;
+}
+
+int FillJamDefaults(Settings& settings) {
+    constexpr std::pair<const char*, const char*> kDefaults[] = {
+        {kThemeActiveKey, "jam"},      {kDiscordKey, "1"},          {kCloseKey, "tray"},
+        {kGlassChoiceKey, "eco"},      {kProxyKey, "no-autodetect"}, {kKitUpdateKey, "off"},
+        {kMarqueeKey, "off"},          {kAlbumClickKey, "page"},
+    };
+    int written = 0;
+    for (const auto& [key, value] : kDefaults) {
+        if (!settings.Get(key) && settings.Set(key, value)) written++;
+    }
+    return written;
 }
 
 namespace {

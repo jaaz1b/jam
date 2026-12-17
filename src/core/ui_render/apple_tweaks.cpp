@@ -17,13 +17,16 @@ namespace {
 // The playback bar's place and the sidebar's opening sit on the Look tab instead, under the theme they change
 // (PlaybarChoice, SongRoomChoice, SidebarChoice).
 constexpr const char* kWindowKeys[] = {kTopbarKey,  kEntryKey,         kMarqueeKey,
-                                       kCloseKey,   kNotificationsKey, kAlbumClickKey, kLibraryStatusKey};
+                                       kNotificationsKey, kAlbumClickKey, kLibraryStatusKey};
 constexpr const char* kPlayerKeys[] = {kPlayerModeKey,  kPlayerControlsKey, kLyricsBeforeKey, kLyricsAfterKey,
                                        kLyricsFillKey, kLyricsEmphasisKey, kArtworkKey};
+// The proxy detection and the glass are the same rows as under Reliability and Look elsewhere: here they are about speed.
+constexpr const char* kSpeedKeys[] = {kSpeedMotionKey, kCloseKey, kSpeedPrelaunchKey, kSpeedWarmKey, kSpeedPowerKey};
 constexpr const char* kReliabilityKeys[] = {kNetworkKey, kProxyKey, kOrphanAgentKey, kFreezeLogKey};
 
 std::span<const char* const> KeysOf(TweakGroup group) {
     switch (group) {
+        case TweakGroup::Speed: return kSpeedKeys;
         case TweakGroup::Window: return kWindowKeys;
         case TweakGroup::Player: return kPlayerKeys;
         case TweakGroup::Reliability: return kReliabilityKeys;
@@ -49,6 +52,8 @@ TweakChoice ChoiceIn(const fs::path& kit, std::string_view key) {
 
 AppleTweaks ReadAppleTweaks(const Settings& settings) {
     AppleTweaks tweaks;
+    tweaks.instantMotion = ChoiceOf(settings, kSpeedMotionKey) == "instant";
+    tweaks.fullPower = ChoiceOf(settings, kSpeedPowerKey) == "full";
     std::string notifications = ChoiceOf(settings, kNotificationsKey);
     tweaks.notifications = notifications == "background" ? NotificationRule::Background
                            : notifications == "never"    ? NotificationRule::Never

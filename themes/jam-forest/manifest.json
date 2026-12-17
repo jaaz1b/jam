@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "id": "jam-forest",
+  "name": "Forest",
+  "version": "1.0.0",
+  "kind": "theme",
+  "author": "Jam",
+  "description": "Moss, pine and evening light.",
+  "kitApi": "1.0",
+  "colors": "colors.ini",
+  "defaultScheme": "Dark",
+  "tags": [
+    "dark",
+    "light-weight"
+  ]
+}

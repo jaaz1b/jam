@@ -290,26 +290,26 @@ struct FakeKit : ampify::KitCommandHost {
 
 }  // namespace
 
-TEST_CASE(KitModule_OnlyTheMarketplaceRunsTheKitCommands) {
+TEST_CASE(KitModule_OnlyAFirstPartyElementRunsTheKitCommands) {
     Fixture f;
     FakeKit kit;
     f.host.kit = &kit;
 
-    auto market = f.Make("marketplace", R"JS(
+    auto market = f.Make("jam-menu", R"JS(
         Ampify.kit.run(["install", "glass"]).then((r) => Ampify.log("done " + r.code + " " + r.out));
         Ampify.kit.run(["update"]).catch((e) => Ampify.log("refused " + e.name));
         Ampify.kit.run(["list", "--kit-dir", "C:/other"]).catch((e) => Ampify.log("folder " + e.name));
     )JS", "\"kit.manage\"");
     CHECK(market->Start());
-    CHECK(ampify::test::PumpUntil(*market, [&] { return f.Logged("[marketplace] folder "); }));
-    CHECK(f.Logged("[marketplace] refused PermissionDenied"));
-    CHECK(f.Logged("[marketplace] folder PermissionDenied"));
+    CHECK(ampify::test::PumpUntil(*market, [&] { return f.Logged("[jam-menu] folder "); }));
+    CHECK(f.Logged("[jam-menu] refused PermissionDenied"));
+    CHECK(f.Logged("[jam-menu] folder PermissionDenied"));
     CHECK(kit.runs.size() == 1);
     CHECK(kit.runs.size() == 1 && kit.runs[0] == std::vector<std::string>({"install", "glass"}));
-    CHECK(kit.lastOwner == "marketplace");
+    CHECK(kit.lastOwner == "jam-menu");
 
     kit.pending(0, "installed", "");
-    CHECK(ampify::test::PumpUntil(*market, [&] { return f.Logged("[marketplace] done 0 installed"); }));
+    CHECK(ampify::test::PumpUntil(*market, [&] { return f.Logged("[jam-menu] done 0 installed"); }));
 
     // Another element with the same permission is refused: the Marketplace is the only one the kit trusts.
     auto intruder = f.Make("kit-intruder", R"JS(
@@ -330,12 +330,12 @@ TEST_CASE(KitModule_OnlyTheMarketplaceRunsTheKitCommands) {
     // Without the runner (a process with no kit), the page is told so instead of waiting forever.
     market->Stop();
     f.host.kit = nullptr;
-    auto bare = f.Make("marketplace", R"JS(
+    auto bare = f.Make("jam-menu", R"JS(
         Ampify.kit.run(["list"]).then((r) => Ampify.log("bare " + r.code + " " + r.err));
     )JS", "\"kit.manage\"");
     CHECK(bare->Start());
-    CHECK(ampify::test::PumpUntil(*bare, [&] { return f.Logged("[marketplace] bare "); }));
-    CHECK(f.Logged("[marketplace] bare -1 Ampify commands are not available in this process"));
+    CHECK(ampify::test::PumpUntil(*bare, [&] { return f.Logged("[jam-menu] bare "); }));
+    CHECK(f.Logged("[jam-menu] bare -1 Ampify commands are not available in this process"));
 
     intruder->Stop();
     none->Stop();

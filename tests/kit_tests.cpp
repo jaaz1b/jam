@@ -25,7 +25,7 @@ TEST_CASE(KitLayout_InstalledFilesAreTheFourTheInstallerCopies) {
     CHECK(files.size() == 4);
     CHECK(files[0] == "ampify_launcher.exe");
     CHECK(files[1] == "ampify_kernel.dll");
-    CHECK(files[2] == "ampify_setup.exe");
+    CHECK(files[2] == "jam_setup.exe");
     CHECK(files[3] == "ampify.exe");  // beside the kernel: the Marketplace page runs it (Ampify.kit.run)
 }
 
@@ -49,67 +49,44 @@ TEST_CASE(KitLayout_AnUpdateLeavesOldCopiesAndTheTextFilesOfItsPackage) {
 }
 
 TEST_CASE(KitLayout_OnlyTheDataFolderCanBeRemovedWholesale) {
-    CHECK(ampify::IsKitDataFolder("C:\\Users\\Sam\\Ampify"));
-    CHECK(ampify::IsKitDataFolder("C:\\Users\\Sam\\Ampify\\"));
-    CHECK(ampify::IsKitDataFolder("C:/Users/User/ampify"));
+    CHECK(ampify::IsKitDataFolder("C:\\Users\\Sam\\JamMusic"));
+    CHECK(ampify::IsKitDataFolder("C:\\Users\\Sam\\JamMusic\\"));
+    CHECK(ampify::IsKitDataFolder("C:/Users/User/jammusic"));
 
     // The parent folder, a subfolder, or a folder with a similar name must never pass.
     CHECK(!ampify::IsKitDataFolder("C:\\Users\\Sam"));
-    CHECK(!ampify::IsKitDataFolder("C:\\Users\\Sam\\Ampify\\logs"));
-    CHECK(!ampify::IsKitDataFolder("C:\\Users\\Sam\\AmpifyOld"));
+    CHECK(!ampify::IsKitDataFolder("C:\\Users\\Sam\\JamMusic\\logs"));
+    CHECK(!ampify::IsKitDataFolder("C:\\Users\\Sam\\JamMusicOld"));
     CHECK(!ampify::IsKitDataFolder("C:\\"));
     CHECK(!ampify::IsKitDataFolder(""));
 }
 
-TEST_CASE(KitLayout_TheMarketplaceAndThePlaybackGuardShipWithTheKit) {
-    CHECK(ampify::IsBundledElement("apps", "marketplace"));
-    CHECK(ampify::IsBundledElement("extensions", "playback-guard"));
-    // The catalog delivers and updates Ampify's other elements.
-    CHECK(!ampify::IsBundledElement("extensions", "now-playing"));
-    CHECK(!ampify::IsBundledElement("extensions", "song-panel"));
-    CHECK(!ampify::IsBundledElement("extensions", "hover-time"));
-    CHECK(!ampify::IsBundledElement("extensions", "automix"));
-    // A community element, or a bundled id in another folder, is not one of them.
-    CHECK(!ampify::IsBundledElement("apps", "lyrics"));
-    CHECK(!ampify::IsBundledElement("extensions", "marketplace"));
-    CHECK(!ampify::IsBundledElement("themes", "now-playing"));
-}
-
-TEST_CASE(KitLayout_OnlyTheMarketplaceIsFirstParty) {
-    CHECK(ampify::IsFirstParty("marketplace"));
-    CHECK(!ampify::IsFirstParty("now-playing"));
-    CHECK(!ampify::IsFirstParty("atmos-leveler"));
-    CHECK(!ampify::IsFirstParty("community-thing"));
-}
-
-TEST_CASE(KitLayout_TheAtmosLevelerIsBuiltInStartsOffAndShipsNoFolder) {
-    CHECK(ampify::IsBuiltInExtension("atmos-leveler"));
-    CHECK(!ampify::IsBuiltInExtension("now-playing"));
-    CHECK(!ampify::IsBuiltInExtension("marketplace"));
-    CHECK(!ampify::IsBundledElement("extensions", "atmos-leveler"));
-    CHECK(!ampify::IsOnByDefault("extensions", "atmos-leveler"));
-    CHECK(ampify::BundledElements().size() == 2);
-}
-
-TEST_CASE(KitLayout_TheCatalogElementsThatStartOnAreInstalledAtTheFirstStart) {
-    std::vector<ampify::ElementRef> starters = ampify::CatalogStarters();
-    std::vector<std::string> ids;
-    for (const ampify::ElementRef& element : starters) {
-        CHECK(element.kind == ampify::ElementKind::Extension);
-        ids.push_back(element.id);
+TEST_CASE(KitLayout_JamShipsItsButtonItsExtensionsAndItsThemes) {
+    for (const char* extension : {"jam-discord", "jam-lastfm", "playback-guard"}) {
+        CHECK(ampify::IsBundledElement("extensions", extension));
+        CHECK(ampify::IsOnByDefault("extensions", extension));
     }
-    // Song panel and AutoMix are off by default: the Marketplace offers them, nothing installs them.
-    CHECK((ids == std::vector<std::string>{"now-playing", "hover-time"}));
+    CHECK(ampify::IsBundledElement("apps", "jam-menu") && ampify::IsOnByDefault("apps", "jam-menu"));
+    CHECK(ampify::IsFirstParty("jam-menu"));  // its sidebar entry stands for the settings page
+    CHECK(ampify::IsBundledElement("themes", "jam") && ampify::IsBundledElement("themes", "jam-oled"));
+    CHECK(ampify::BundledElements().size() >= 20);
+    for (const char* dropped : {"marketplace", "now-playing", "automix", "atmos-leveler"}) {
+        CHECK(!ampify::IsBundledElement("apps", dropped) && !ampify::IsBundledElement("extensions", dropped));
+    }
+    CHECK(ampify::IsBuiltInExtension("atmos-leveler") && !ampify::IsOnByDefault("extensions", "atmos-leveler"));
+    CHECK(!ampify::IsOnByDefault("extensions", "community-thing"));
+    CHECK(ampify::CatalogStarters().empty());  // nothing comes from a catalog
 }
 
-TEST_CASE(KitLayout_TheBundledElementsShipTurnedOn) {
-    CHECK(ampify::IsOnByDefault("apps", "marketplace"));
-    CHECK(ampify::IsOnByDefault("extensions", "now-playing"));
-    CHECK(ampify::IsOnByDefault("extensions", "playback-guard"));  // off until 1.3.0
-    CHECK(!ampify::IsOnByDefault("extensions", "song-panel"));  // off from 1.3.3: one button too many by default
-    CHECK(ampify::IsOnByDefault("extensions", "hover-time"));
-    CHECK(!ampify::IsOnByDefault("extensions", "automix"));  // it changes how every song ends: the user turns it on
-    CHECK(!ampify::IsOnByDefault("extensions", "community-thing"));
+TEST_CASE(KitLayout_JamDefaultsFillOnlyWhatIsMissing) {
+    ampify::Settings settings;
+    settings.Set("theme.active", "none");
+    settings.Set("apple.close", "quit");
+    CHECK(ampify::FillJamDefaults(settings) > 0);
+    CHECK(settings.GetString("theme.active", "") == "none" && settings.GetString("apple.close", "") == "quit");
+    CHECK(settings.GetString("discord.enabled", "") == "1" && settings.GetString("theme.glass", "") == "eco");
+    CHECK(settings.GetString("kit_update", "") == "off");
+    CHECK(ampify::FillJamDefaults(settings) == 0);
 }
 
 TEST_CASE(KitLayout_InstallReplacesTheBundledElementsWithThePackagedOnes) {
@@ -121,14 +98,14 @@ TEST_CASE(KitLayout_InstallReplacesTheBundledElementsWithThePackagedOnes) {
         std::ofstream(package / "examples" / fs::path(element) / "manifest.json") << "{}";
         std::ofstream(package / "examples" / fs::path(element) / "main.js") << "new";
     }
-    // An older Marketplace: its main.js differs, and it has a file the new one dropped.
-    fs::create_directories(kit / "apps" / "marketplace");
-    std::ofstream(kit / "apps" / "marketplace" / "main.js") << "old";
-    std::ofstream(kit / "apps" / "marketplace" / "dropped.js") << "old";
+    // An older copy: its main.js differs, and it has a file the new one dropped.
+    fs::create_directories(kit / "apps" / "jam-menu");
+    std::ofstream(kit / "apps" / "jam-menu" / "main.js") << "old";
+    std::ofstream(kit / "apps" / "jam-menu" / "dropped.js") << "old";
 
     CHECK(ampify::InstallBundledElements(package, kit).empty());
-    CHECK(ReadAll(kit / "apps" / "marketplace" / "main.js") == "new");
-    CHECK(!fs::exists(kit / "apps" / "marketplace" / "dropped.js"));
+    CHECK(ReadAll(kit / "apps" / "jam-menu" / "main.js") == "new");
+    CHECK(!fs::exists(kit / "apps" / "jam-menu" / "dropped.js"));
     CHECK(ReadAll(kit / "extensions" / "playback-guard" / "main.js") == "new");  // a first install gets it too
     CHECK(!fs::exists(kit / "extensions" / "now-playing"));  // the catalog's, installed at the first start
 }
@@ -136,13 +113,13 @@ TEST_CASE(KitLayout_InstallReplacesTheBundledElementsWithThePackagedOnes) {
 TEST_CASE(KitLayout_ABundledElementMissingFromThePackageIsReportedAndKept) {
     ampify::test::ScratchDir root("bundled-missing");
     fs::create_directories(root / "package");  // a build folder: no examples
-    fs::create_directories(root / "kit" / "apps" / "marketplace");
-    std::ofstream(root / "kit" / "apps" / "marketplace" / "main.js") << "old";
+    fs::create_directories(root / "kit" / "apps" / "jam-menu");
+    std::ofstream(root / "kit" / "apps" / "jam-menu" / "main.js") << "old";
 
     std::vector<std::string> failures = ampify::InstallBundledElements(root / "package", root / "kit");
     CHECK(failures.size() == ampify::BundledElements().size());
-    CHECK(!failures.empty() && failures[0] == "apps/marketplace: not in the package");
-    CHECK(ReadAll(root / "kit" / "apps" / "marketplace" / "main.js") == "old");
+    CHECK(!failures.empty() && failures[0] == "apps/jam-menu: not in the package");
+    CHECK(ReadAll(root / "kit" / "apps" / "jam-menu" / "main.js") == "old");
 }
 
 TEST_CASE(KitLayout_TheInstallFolderIsAddedToThePathOnce) {
