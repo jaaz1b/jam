@@ -171,16 +171,33 @@ function Invoke-SpeedRun {
             if ($measure -and $pass -gt 1) { $opened += $measure }  # the first pass fills the caches
         }
     }
-    # A live station plays without an account.
+    # A live station plays without an account: the first tile of the Radio page that starts one.
     $playing = -1
-    $station = Find-UiByName -Root (Get-UiAppWindow) -Pattern '^(Apple Music (1|Hits|Country|Club|Chill)|Play Apple Music)'
-    $way = Invoke-UiElement -Element $station
-    Start-Sleep -Seconds 15
-    if ($way) { $playing = Measure-SpeedIdle }
+    $station = ''
+    try {
+        $radio = @($pages | Where-Object { $_.Current.Name -eq 'Radio' }) | Select-Object -First 1
+        if ($radio) { Invoke-UiElement -Element $radio | Out-Null; Start-Sleep -Seconds 4 }
+        $names = @()
+        $tile = $null
+        foreach ($element in (Get-UiAppWindow).FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+            $name = [string]$element.Current.Name
+            $kind = ([string]$element.Current.ControlType.ProgrammaticName) -replace 'ControlType\.', ''
+            if ($name -and $kind -in 'Button', 'ListItem', 'DataItem', 'Hyperlink') { $names += "${kind}:$name" }
+            if (-not $tile -and $kind -in 'Button', 'ListItem', 'DataItem' -and $name -match 'Apple Music (1|Hits|Country|Club|Chill)|Tune In') { $tile = $element; $station = "${kind}:$name" }
+        }
+        if ($Mode -eq 'apple' -and $Round -eq 1) { Write-Host "  radio page: $(($names | Select-Object -First 40) -join ' | ')" }
+        if ($tile) {
+            $station += ' ' + (Invoke-UiElement -Element $tile)
+            Start-Sleep -Seconds 15
+            $playing = Measure-SpeedIdle
+        }
+    } catch {
+        $station = "not started: $($_.Exception.Message)"
+    }
     Save-Screenshot -Ctx $Ctx -Name "speed-$Mode-$Round-station" | Out-Null
     return [pscustomobject]@{ Mode = $Mode; Round = $Round; ReadyMs = $ready; IdlePercent = $idle
         FirstMs = (Get-SpeedMedian @($opened | ForEach-Object { $_.First })); SettledMs = (Get-SpeedMedian @($opened | ForEach-Object { $_.Last }))
-        PageCpuMs = (Get-SpeedMedian @($opened | ForEach-Object { $_.CpuMs })); Opened = $opened.Count; StationPercent = $playing; Station = "$($station.Current.Name) $way" }
+        PageCpuMs = (Get-SpeedMedian @($opened | ForEach-Object { $_.CpuMs })); Opened = $opened.Count; StationPercent = $playing; Station = $station }
 }
 
 Register-Case -Id 'speed' -Title 'Speed: Apple Music alone against Apple Music with Jam' -Requires 'apple-music', 'kit:bench' -Action {
