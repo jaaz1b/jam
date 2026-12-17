@@ -102,7 +102,11 @@ def open_jam():
 
 
 def open_music(*extras):
-    adb("shell", "am", "start", "-W", "-n", f"{APP}/.Main", *extras)
+    before = log().count("SEES")
+    said = adb("shell", "am", "start", "-W", "-n", f"{APP}/.Main", *extras, "2>&1")
+    if "Error" in said or "Exception" in said:
+        print("        am start:", said.strip()[:400], flush=True)
+    soon(lambda: log().count("SEES") > before, 6)  # it says what it sees each time it comes in front
     time.sleep(1.5)
 
 

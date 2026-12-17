@@ -81,7 +81,7 @@ jobs:
           mkdir -p out
           if [ -d shots ]; then (cd shots && zip -qr ../out/test-results.zip .); fi
           [ -d shots ] || exit 0
-          grep -E ' (Jam|Sample) *: | E AndroidRuntime|ANR in|uiautomator.*rror' shots/logcat.txt | tail -150 | cut -c1-300
+          grep -E ' (Jam|Sample) *: | E AndroidRuntime|ANR in|:player|(ActivityManager|ActivityTaskManager).*(com.apple.android.music|not allowed)' shots/logcat.txt | tail -220 | cut -c1-300
           tail -30 shots/asked.jsonl | cut -c1-600
           pip install -q pillow && python3 -c "
           import base64, glob, io
