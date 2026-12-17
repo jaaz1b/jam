@@ -73,6 +73,7 @@ def nodes():
 
 
 def see(pattern):
+    """What says it, or the field that is named so."""
     return next((n for n in nodes() if re.search(pattern, n.get("text") or "") or re.search(pattern, n.get("content-desc") or "")), None)
 
 
@@ -122,6 +123,7 @@ def main():
     try:
         adb("wait-for-device")
         adb("shell", "cmd", "uimode", "night", "yes")
+        adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "0")
         for browser in ("com.android.chrome", "org.chromium.webview_shell", "com.android.browser"):
             adb("shell", "pm", "disable-user", "--user", "0", browser)
         print(adb("install", "-r", "-g", APK))
@@ -168,6 +170,7 @@ def main():
         press("^Discord application ID$")
         adb("shell", "input", "text", "123456789012345678")
         adb("shell", "input", "keyevent", "111")  # the keyboard goes
+        check("the application ID is typed", see("^123456789012345678$") is not None)
         press("^Sign in with Discord$")
         check("Discord's page opens", soon(lambda: "PAGE https://discord.com/activate?user_code=ABCD-EFGH" in log()))
         check("the account shows on Jam's page", soon(lambda: see("Showing on your profile as Zoé") is not None, 40))

@@ -130,6 +130,8 @@ final class Look {
     static void refresh() {
         if (layer == null || chosen().equals(shown)) return;
         fill();
-        for (Activity activity : new ArrayList<>(open)) activity.recreate();
+        for (Activity activity : new ArrayList<>(open)) {
+            if (!(activity instanceof JamSettings)) activity.recreate();  // that one draws itself again, where it stands
+        }
     }
 }

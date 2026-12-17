@@ -13,7 +13,7 @@ cat > AndroidManifest.xml <<'X'
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <application android:label="Sample" android:usesCleartextTraffic="true" android:theme="@style/App">
-    <activity android:name=".Main" android:exported="true" android:launchMode="singleTop">
+    <activity android:name=".Main" android:exported="true" android:launchMode="singleTask">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
     <activity android:name=".Browser" android:exported="true" android:theme="@android:style/Theme.NoDisplay">
@@ -62,8 +62,9 @@ public class Main extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         String setup = getIntent().getStringExtra("setup");
-        if (setup != null) {
-            try (FileOutputStream out = new FileOutputStream(new File(getNoBackupFilesDir(), "jam.json"))) {
+        File settings = new File(getNoBackupFilesDir(), "jam.json");
+        if (setup != null && !settings.exists()) {  // the first time only: a change of theme comes by here again
+            try (FileOutputStream out = new FileOutputStream(settings)) {
                 out.write(Base64.decode(setup, Base64.DEFAULT));
             } catch (java.io.IOException e) {
                 throw new IllegalStateException(e);

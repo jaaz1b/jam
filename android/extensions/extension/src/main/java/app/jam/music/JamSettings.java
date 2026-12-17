@@ -98,11 +98,11 @@ public final class JamSettings extends Activity {
         TextView title = text("Jam", 34, WHITE);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         page.addView(title);
-        page.addView(text("Themes, speed, Discord and Last.fm for Apple Music.", 14, DIM));
-        themes();
-        speed();
+        page.addView(text("Discord, Last.fm, speed and themes for Apple Music.", 14, DIM));
         discord();
         lastfm();
+        speed();
+        themes();
     }
 
     private void themes() {
@@ -316,8 +316,10 @@ public final class JamSettings extends Activity {
     }
 
     private void field(LinearLayout card, String name, String key, int kind) {
-        card.addView(text(name, 13, DIM), wide(12));
         EditText field = new EditText(this);
+        TextView label = text(name, 13, DIM);
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);  // the field says it
+        card.addView(label, wide(12));
         field.setText(Store.text(key, ""));
         field.setTextColor(WHITE);
         field.setTextSize(16);
