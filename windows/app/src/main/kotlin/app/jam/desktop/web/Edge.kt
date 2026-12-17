@@ -247,8 +247,12 @@ class Edge private constructor(val profile: String, private val process: Process
                 val f = File(dir, "Default/Preferences").apply { parentFile.mkdirs() }
                 val o = runCatching { JSONObject(f.readText()) }.getOrDefault(JSONObject())
                 val brave = o.optJSONObject("brave") ?: JSONObject().also { o.put("brave", it) }
-                if (brave.optBoolean("widevine_opted_in")) return@runCatching
                 brave.put("widevine_opted_in", true)
+                // Shields down in Jam's own profile: Spotify's page is left as it is (ads included: a free
+                // account's ads must play out, or its player waits on them).
+                val profilePrefs = o.optJSONObject("profile") ?: JSONObject().also { o.put("profile", it) }
+                val defaults = profilePrefs.optJSONObject("default_content_setting_values") ?: JSONObject().also { profilePrefs.put("default_content_setting_values", it) }
+                defaults.put("braveShields", 2)
                 f.writeText(o.toString())
             }
         }

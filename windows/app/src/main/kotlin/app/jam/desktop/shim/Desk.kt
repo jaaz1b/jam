@@ -41,7 +41,15 @@ object Desk {
         val line = "${java.time.LocalTime.now()} $level/${tag ?: "-"}: ${msg ?: ""}" + (t?.let { "\n" + it.stackTraceToString() } ?: "")
         if (System.getProperty("jam.log.stdout") != null) println(line)
         runCatching { logFile.appendText(line + "\n") }
-        if (!licenceTold && msg?.contains("refuses this account's audio licences") == true) {
+        // Audio licences: one granted this run means the browser is fine; refused ones without any granted
+        // (Spotify's own "refuses" verdict, or 3 refusals in 2 minutes) mean the browser gets none.
+        if (msg != null && msg.contains(": 200 /v1/audio/license")) licenceOk = true
+        if (msg != null && msg.startsWith("licence answer 403")) {
+            val now = System.currentTimeMillis()
+            refusals.addLast(now); while (refusals.isNotEmpty() && now - refusals.first() > 120_000) refusals.removeFirst()
+        }
+        val refused = msg?.contains("refuses this account's audio licences") == true || refusals.size >= 3
+        if (!licenceTold && !licenceOk && refused) {
             licenceTold = true
             // Off the log's lock: the switch reads the browser's cookies.
             Thread {
@@ -58,4 +66,6 @@ object Desk {
         }
     }
     @Volatile private var licenceTold = false
+    @Volatile private var licenceOk = false
+    private val refusals = ArrayDeque<Long>()
 }
