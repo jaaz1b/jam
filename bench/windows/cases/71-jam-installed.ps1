@@ -34,6 +34,8 @@ Register-Case -Id 'jam-installed' -Title 'Jam installed from its package, opened
         Add-Check -Ctx $Ctx -Name "Jam's defaults are written" -Passed ($settings -match 'theme\.active\s*=\s*jam' -and $settings -match 'discord\.enabled\s*=\s*1') -Detail ($settings -replace '\s+', ' ')
         $themes = @(Get-ChildItem -LiteralPath (Join-Path $script:KitDir 'themes') -Directory -ErrorAction SilentlyContinue)
         Add-Check -Ctx $Ctx -Name 'the themes are installed' -Passed ($themes.Count -ge 20) -Detail "$($themes.Count)"
+        # No sign-in, and no call to the relay, from a test.
+        Set-Settings @{ 'extensions.jam-lastfm.connect' = 'false' }
         $fullName = Get-AppleMusicFullName
         $attached = Wait-Until -TimeoutSeconds 20 -Condition { Test-Path -LiteralPath "$script:PackagesDebugKey\$fullName" }
         Add-Check -Ctx $Ctx -Name 'Windows will start Jam with Apple Music' -Passed $attached

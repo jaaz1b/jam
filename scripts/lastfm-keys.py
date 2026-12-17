@@ -3,7 +3,7 @@
     python3 scripts/lastfm-keys.py <path to main.js>
 
 Reads LASTFM_API_KEY and LASTFM_API_SECRET from the environment (repository secrets in CI). Without them the file is left
-as it is, and the scrobbler asks for a key in its settings. Never run it on the repository's own copy."""
+as it is, and the scrobbler goes through the relay named in it. Never run it on the repository's own copy."""
 
 import os
 import re
@@ -14,7 +14,7 @@ def main() -> int:
     key = os.environ.get("LASTFM_API_KEY", "").strip()
     secret = os.environ.get("LASTFM_API_SECRET", "").strip()
     if not key or not secret:
-        print("::warning::LASTFM_API_KEY / LASTFM_API_SECRET not set: people enter their own key in Jam's settings")
+        print("::warning::LASTFM_API_KEY / LASTFM_API_SECRET not set: the scrobbler goes through the relay")
         return 0
     if not re.fullmatch(r"[0-9a-fA-F]{32}", key) or not re.fullmatch(r"[0-9a-fA-F]{32}", secret):
         print("::error::the Last.fm key and secret are 32 hexadecimal digits each")

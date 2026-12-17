@@ -40,9 +40,10 @@ While a song plays, Discord shows you online. The sign-in is kept encrypted for 
 
 ## Last.fm
 
-Last.fm's page opens once to allow Jam. It takes a Last.fm API key, free at last.fm/api/account/create, typed once in
-**Jam > Sound and extensions > Last.fm scrobbler**; a build can carry one (repository secrets `LASTFM_API_KEY` and
-`LASTFM_API_SECRET`).
+Nothing to set up: Last.fm's page opens once, press *Yes, allow access*. The calls go through the relay of
+[dagkan's Last.fm Scrobbler](https://github.com/dagkan/lastfm-scrobbler) (MIT), which adds its own application key, so
+the scrobbles read as sent by that application, and stop if its author closes it. With a Last.fm key of your own
+(last.fm/api/account/create) typed in **Jam > Sound and extensions > Last.fm scrobbler**, Jam talks to Last.fm directly.
 
 ## The screen's brightness flickers with Apple Music open
 

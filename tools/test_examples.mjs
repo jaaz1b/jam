@@ -4567,14 +4567,51 @@ test("jam-lastfm says so when Last.fm ended the session, and keeps the play", as
   assert.match(fake.world.notes.at(-1).text, /signed Jam out/);
 });
 
-test("jam-lastfm without a key asks for one once and sends nothing", async () => {
+test("jam-lastfm without a key signs in and scrobbles through the relay", async () => {
   const { manifest, source } = jam("jam-lastfm");
-  const storage = new Map();
-  for (let start = 0; start < 2; start++) {
-    const fake = serviceAmpify(manifest, { storage });
-    runIn(source, fake.context);
-    await settleAll();
-    assert.equal(fake.world.posts.length, 0);
-    assert.equal(fake.world.notes.length, start === 0 ? 1 : 0);
-  }
+  const fake = serviceAmpify(manifest);
+  const page = "https://www.last.fm/api/auth/?api_key=relays&token=tok";
+  fake.world.answers["auth.getToken"] = [{ status: 200, text: JSON.stringify({ token: "tok", _authUrl: page }) }];
+  // The relay answers 200 even when Last.fm says no.
+  fake.world.answers["auth.getSession"] = [{ status: 200, text: '{"error":14}' }, { status: 200, text: '{"session":{"name":"zoe","key":"sess"}}' }];
+  fake.world.answers["track.scrobble"] = [{ status: 200, text: "<html>" }, { status: 200, text: '{"scrobbles":{"@attr":{"accepted":1}}}' }];
+  runIn(source, fake.context);
+  await settleAll();
+  assert.deepEqual(fake.world.opened, [page]);
+  fake.tick(5000); await settleAll();
+  fake.tick(5000); await settleAll();
+  assert.deepEqual(fake.storage.get("session"), { name: "zoe", key: "sess", via: "relay" });
+
+  fake.emit("trackchange", playing(song("1", "Halo", "Beyoncé"), 100_000));
+  fake.tick(60_000); await settleAll();
+  assert.equal(fake.storage.get("pending").length, 1, "a page in the relay's place is no receipt");
+  fake.tick(1000); await settleAll();
+  assert.equal(fake.storage.get("pending").length, 0);
+  const sent = posted(fake.world, "track.scrobble").at(-1);
+  assert.equal(sent.get("_sign"), "1");
+  assert.equal(sent.get("sk"), "sess");
+  assert.equal(sent.get("api_key") ?? sent.get("api_sig"), null, "the relay adds them");
+  assert.equal(posted(fake.world, "auth.getToken")[0].get("_sign"), null);
+  assert.ok(fake.world.posts.every((p) => p.url === "https://proxy.lastfm.spacechild.dev/"));
+});
+
+test("jam-lastfm opens only Last.fm's page, whatever the relay names, and says when it cannot", async () => {
+  const { manifest, source } = jam("jam-lastfm");
+  const fake = serviceAmpify(manifest);
+  fake.world.answers["auth.getToken"] = [{ status: 200, text: '{"token":"t","_authUrl":"https://www.last.fm.example/api/auth/"}' }];
+  runIn(source, fake.context);
+  await settleAll();
+  assert.equal(fake.world.opened.length, 0);
+  assert.match(fake.world.notes.at(-1).text, /could not be reached/);
+});
+
+test("jam-lastfm signs in again when a key of one's own replaces the relay, and talks to Last.fm itself", async () => {
+  const { manifest, source } = jam("jam-lastfm");
+  const storage = new Map([["session", { name: "zoe", key: "relays", via: "relay" }]]);
+  const fake = serviceAmpify(manifest, { config: KEYS, storage });
+  fake.world.answers["auth.getToken"] = [{ status: 200, text: '{"token":"tok"}' }];
+  runIn(source, fake.context);
+  await settleAll();
+  assert.equal(fake.world.opened.length, 1);
+  assert.ok(fake.world.posts.every((p) => p.url === "https://ws.audioscrobbler.com/2.0/"));
 });

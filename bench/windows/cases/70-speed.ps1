@@ -155,6 +155,7 @@ function Invoke-SpeedRun {
     if ($Mode -ne 'apple') {
         Set-Settings @{ 'theme.active' = 'jam'; 'theme.glass' = 'eco'; 'apple.proxy' = 'no-autodetect'; 'discord.enabled' = '1'
             'apple.marquee' = 'off'; 'apple.albumClick' = 'page'; 'apple.close' = 'tray'; 'kit_update' = 'off'
+            'extensions.jam-lastfm.connect' = 'false'  # no sign-in, and no call to the relay, from a test
             'speed.motion' = $(if ($Mode -eq 'jam') { 'instant' } else { 'apple' }) }
         $launcher = Join-Path $script:BenchKitRoot 'bench\ampify_launcher.exe'
         (Start-Process -FilePath $launcher -ArgumentList '--register' -WorkingDirectory (Split-Path -Parent $launcher) -PassThru).WaitForExit(30000) | Out-Null

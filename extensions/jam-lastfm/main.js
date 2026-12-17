@@ -6,8 +6,11 @@
 
 const API = "https://ws.audioscrobbler.com/2.0/";
 const AUTH_PAGE = "https://www.last.fm/api/auth/";
+// Without a key here, the calls go through the relay of dagkan's Last.fm Scrobbler (github.com/dagkan/lastfm-scrobbler,
+// MIT): it adds its application's key and signature, and passes them on to Last.fm.
+const RELAY = "https://proxy.lastfm.spacechild.dev/";
 // Jam's own Last.fm application, filled in when a release is packaged (scripts/lastfm-keys.py); empty in the source, and
-// then the key and the secret come from the settings.
+// then the key and the secret come from the settings, if any.
 const JAM_KEY = "";
 const JAM_SECRET = "";
 const MAX_PENDING = 200;
@@ -21,7 +24,7 @@ const TEXTS = {
   late: "Last.fm was not allowed in time. Turn \"Use my Last.fm account\" off and on in Settings > Jam to try again.",
   blocked: "Last.fm's page could not open. Turn \"Use my Last.fm account\" off and on in a few seconds.",
   waiting: "Last.fm is not connected yet. Turn \"Use my Last.fm account\" off and on to open its page again.",
-  noKey: "Add your Last.fm API key and shared secret in Settings > Jam > Sound and extensions. They are free at last.fm/api/account/create.",
+  unreachable: "Last.fm's sign-in could not be reached. Turn \"Use my Last.fm account\" off and on in Settings > Jam to try again.",
   expired: "Last.fm signed Jam out. Turn \"Use my Last.fm account\" off and on in Settings > Jam to connect again.",
   signedOut: "Signed out of Last.fm.",
 };
@@ -30,11 +33,13 @@ const t = (key, values = {}) => TEXTS[key].replace(/\{(\w+)\}/g, (whole, name) =
 const apiKey = String(Ampify.config.get("api-key", "") || JAM_KEY).trim();
 const apiSecret = String(Ampify.config.get("api-secret", "") || JAM_SECRET).trim();
 const wantsAccount = Ampify.config.get("connect", true) !== false;
-let sessionKey = wantsAccount
-  ? String(Ampify.storage.get("session", {}).key || "").trim()
-  : "";
+const relayed = apiKey === "" || apiSecret === "";
+// A session belongs to the application it was given to: the relay's does not work with a key of one's own.
+const via = relayed ? "relay" : "key";
+const saved = Ampify.storage.get("session", {});
+let sessionKey = wantsAccount && (saved.via || "key") === via ? String(saved.key || "").trim() : "";
 const showsNowPlaying = Ampify.config.get("now-playing", true) !== false;
-const ready = () => apiKey !== "" && apiSecret !== "" && sessionKey !== "";
+const ready = () => sessionKey !== "";
 
 // Last.fm's api_sig: the parameters sorted by name, joined as "namevalue", followed by the secret, then MD5.
 // "format" is not part of it.
@@ -43,19 +48,23 @@ function signature(params) {
   return Ampify.crypto.md5(names.map((name) => name + params[name]).join("") + apiSecret);
 }
 
-// Signs and sends a Last.fm call. The sign-in calls go without the session.
+// Signs and sends a Last.fm call, or has the relay do it. The sign-in calls go without the session.
 function call(method, values, withSession = true) {
-  const params = { method, api_key: apiKey };
+  const params = relayed ? { method } : { method, api_key: apiKey };
   if (withSession) params.sk = sessionKey;
   for (const name of Object.keys(values)) {
     if (values[name] !== "" && values[name] !== undefined) params[name] = String(values[name]);
   }
-  params.api_sig = signature(params);
-  params.format = "json";
+  if (relayed) {
+    if (method !== "auth.getToken") params._sign = "1";
+  } else {
+    params.api_sig = signature(params);
+    params.format = "json";
+  }
   const body = Object.keys(params)
     .map((name) => encodeURIComponent(name) + "=" + encodeURIComponent(params[name]))
     .join("&");
-  return Ampify.http.post(API, body);
+  return Ampify.http.post(relayed ? RELAY : API, body);
 }
 
 function parsed(answer) {
@@ -74,13 +83,16 @@ function connect() {
   }
   call("auth.getToken", {}, false)
     .then((answer) => {
-      const token = parsed(answer).token;
-      if (!token) {
-        Ampify.log("Last.fm gave no sign-in token (code " + answer.status + ")");
+      const { token, _authUrl: relayPage } = parsed(answer);
+      const page = relayed ? String(relayPage || "")
+        : AUTH_PAGE + "?api_key=" + encodeURIComponent(apiKey) + "&token=" + encodeURIComponent(token);
+      if (!token || !page.startsWith(AUTH_PAGE)) {
+        Ampify.log("no sign-in token for Last.fm (code " + answer.status + (relayed ? ", through the relay)" : ")"));
+        Ampify.notify({ title: "Last.fm", text: t("unreachable") });
         return;
       }
       // open() answers false when a page was opened less than 10 s ago.
-      if (!Ampify.http.open(AUTH_PAGE + "?api_key=" + encodeURIComponent(apiKey) + "&token=" + encodeURIComponent(token))) {
+      if (!Ampify.http.open(page)) {
         Ampify.notify({ title: "Last.fm", text: t("blocked") });
         return;
       }
@@ -108,7 +120,7 @@ function waitForSession(token) {
         if (!session || !session.key) return;  // not allowed yet
         clearInterval(timer);
         sessionKey = session.key;
-        Ampify.storage.set("session", { name: session.name, key: session.key });
+        Ampify.storage.set("session", { name: session.name, key: session.key, via });
         Ampify.notify({ title: "Last.fm", text: t("connected", { name: session.name }) });
         flush();
       })
@@ -172,8 +184,10 @@ function check(now) {
 // What Last.fm's answer means for the play sent: "sent", "refused" (never accepted: dropped), "signedOut", or "later".
 // Its errors: 4, 9, 14 and 17 are about the session; 8, 11, 16 and 29 pass; 10, 13 and 26 are about the application.
 function outcome(answer) {
-  const error = parsed(answer).error;
-  if (answer.status === 200 && !error) return "sent";
+  const body = parsed(answer);
+  const error = body.error;
+  // The relay answers 200 whatever Last.fm said, and so would any page put in its place: only Last.fm's receipt counts.
+  if (answer.status === 200 && !error) return relayed && !body.scrobbles ? "later" : "sent";
   if ([4, 9, 14, 17].includes(error)) return "signedOut";
   if ([6, 7].includes(error)) return "refused";
   return "later";
@@ -243,14 +257,7 @@ function follow(state) {
   announce(state);
 }
 
-if (apiKey === "" || apiSecret === "") {
-  Ampify.log(t("noKey"));
-  // Said once: the setting stays there for whoever wants it.
-  if (wantsAccount && !Ampify.storage.get("keyAsked", false)) {
-    Ampify.storage.set("keyAsked", true);
-    Ampify.notify({ title: "Last.fm", text: t("noKey") });
-  }
-} else if (!wantsAccount) {
+if (!wantsAccount) {
   Ampify.storage.remove("session");
   Ampify.storage.remove("askedAt");
   Ampify.log(t("signedOut"));
