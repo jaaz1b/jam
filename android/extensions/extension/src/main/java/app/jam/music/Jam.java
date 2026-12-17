@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.Process;
 import android.util.Log;
 import android.widget.Toast;
 
@@ -19,8 +20,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Jam inside Apple Music. Started by {@link JamStart} in each of Apple Music's processes, before Apple's own code. The
- * features run on one thread of their own ({@link #work}); requests go on {@link #net}. Nothing here may stop Apple Music:
+ * Jam inside Apple Music. Started by {@link JamStart} in Apple Music's main process, before Apple's own code, and by
+ * {@link NowPlaying} in the one that plays, when that is another. The features run on one thread of their own ({@link #work}); requests go on {@link #net}. Nothing here may stop Apple Music:
  * what fails is logged and left.
  */
 public final class Jam {
@@ -37,6 +38,17 @@ public final class Jam {
     });
 
     private Jam() {}
+
+    /** For a process that Android started without Jam: the application it runs. */
+    static void startHere() {
+        if (app != null) return;
+        try {
+            Context whole = (Context) Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null);
+            if (whole != null) start(whole);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.w(TAG, "not started", e);
+        }
+    }
 
     static synchronized void start(Context context) {
         if (app != null) return;
@@ -58,21 +70,27 @@ public final class Jam {
         Log.i(TAG, "Jam is in Apple Music (theme " + Look.chosen() + ", animations " + Motion.percent() + " %)");
     }
 
-    /** Tells every process of Apple Music, this one too, that a setting changed. */
+    /** A setting changed: at once here, and as soon as Android passes it on in Apple Music's other processes. */
     static void changed() {
-        app.sendBroadcast(new Intent(CHANGED).setPackage(app.getPackageName()));
+        main.post(Jam::apply);
+        app.sendBroadcast(new Intent(CHANGED).setPackage(app.getPackageName()).putExtra("from", Process.myPid())
+                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND));
+    }
+
+    private static void apply() {
+        Motion.read();
+        Look.refresh();
+        work.post(() -> {
+            Scrobbler.settingsChanged();
+            Discord.settingsChanged();
+            NowPlaying.again();
+        });
     }
 
     private static final class Changes extends BroadcastReceiver {
         @Override
         public void onReceive(Context context, Intent intent) {
-            Motion.read();
-            Look.refresh();
-            work.post(() -> {
-                Scrobbler.settingsChanged();
-                Discord.settingsChanged();
-                NowPlaying.again();
-            });
+            if (intent.getIntExtra("from", 0) != Process.myPid()) apply();
         }
     }
 

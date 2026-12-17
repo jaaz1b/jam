@@ -6,7 +6,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.util.Log;
 
-/** Android makes an app's providers first thing in each of its processes: that is all this one is for. It provides nothing. */
+/** Android makes an app's providers before anything else of it runs: that is all this one is for. It provides nothing. */
 public final class JamStart extends ContentProvider {
     @Override
     public boolean onCreate() {

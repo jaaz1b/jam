@@ -26,6 +26,7 @@ public final class NowPlaying {
     /** Called by Apple Music's own code, patched. */
     public static void session(MediaSession session) {
         try {
+            Jam.startHere();
             if (session == null || Jam.work == null) return;
             MediaSession.Token given = session.getSessionToken();
             Jam.work.post(() -> follow(given));

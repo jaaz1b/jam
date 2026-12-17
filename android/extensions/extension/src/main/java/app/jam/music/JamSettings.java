@@ -210,22 +210,26 @@ public final class JamSettings extends Activity {
         Jam.main.removeCallbacks(watch);
         boolean in = Discord.signedIn();
         String user = Store.text("discord.user", "");
-        discordButton.setText(in ? "Sign out of Discord" : "Sign in with Discord");
+        say(discordButton, in ? "Sign out of Discord" : "Sign in with Discord");
         String state = Store.text("discord.state", DiscordLink.OFF);
         String said = !in ? "Not signed in."
                 : state.equals(DiscordLink.ONLINE) ? "Showing on your profile" + (user.isEmpty() ? "." : " as " + user + ".")
                 : state.equals(DiscordLink.APP) ? "Discord does not let this application show a status: turn on the Social SDK for it, then sign in again."
                 : state.equals(DiscordLink.NETWORK) ? "Discord cannot be reached, trying again."
                 : "Signed in. It shows when music plays.";
-        discordState.setText(discordState.getTag() != null ? (String) discordState.getTag() : said);
+        say(discordState, discordState.getTag() != null ? (String) discordState.getTag() : said);
 
         boolean connected = Scrobbler.signedIn();
-        lastfmButton.setText(connected ? "Disconnect from Last.fm" : "Connect to Last.fm");
+        say(lastfmButton, connected ? "Disconnect from Last.fm" : "Connect to Last.fm");
         int waiting = Store.array("lastfm.waiting").length();
         String about = connected ? "Connected as " + Store.object("lastfm.session").optString("name") + ". " + Store.number("lastfm.total", 0) + " sent"
                 + (waiting > 0 ? ", " + waiting + " waiting." : ".") : "Not connected.";
-        lastfmState.setText(lastfmState.getTag() != null ? (String) lastfmState.getTag() : about);
+        say(lastfmState, lastfmState.getTag() != null ? (String) lastfmState.getTag() : about);
         Jam.main.postDelayed(watch, 1000);
+    }
+
+    private static void say(TextView where, String what) {
+        if (!what.contentEquals(where.getText())) where.setText(what);
     }
 
     private void rebuild() {

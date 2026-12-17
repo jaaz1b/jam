@@ -177,6 +177,7 @@ def main():
         check("the application ID is typed", see("^123456789012345678$") is not None)
         press("^Sign in with Discord$")
         check("Discord's page opens", soon(lambda: "PAGE https://discord.com/activate?user_code=ABCD-EFGH" in log()))
+        open_jam()
         check("the account shows on Jam's page", soon(lambda: see("Showing on your profile as Zoé") is not None, 40))
         picture("5-discord")
         activity = (shown() or [[{}]])[0]
@@ -185,6 +186,7 @@ def main():
 
         press("^Connect to Last.fm$")
         check("Last.fm's page opens", soon(lambda: "PAGE https://www.last.fm/api/auth/?api_key=relays&token=tok" in log()))
+        open_jam()
         check("Last.fm is connected", soon(lambda: see("Connected as zoe") is not None, 30))
         picture("6-lastfm")
         play("Nights", "Frank Ocean", "Blonde", 40_000)

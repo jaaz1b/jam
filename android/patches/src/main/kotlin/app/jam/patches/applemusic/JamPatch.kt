@@ -69,7 +69,7 @@ internal fun BytecodePatchContext.eachCall(wanted: (MethodReference) -> Boolean,
     return count
 }
 
-/** Jam's page, its icon beside Apple Music's, and what starts Jam in each of Apple Music's processes. */
+/** Jam's page, its icon beside Apple Music's, and what starts Jam with Apple Music. */
 private val jamManifestPatch = resourcePatch {
     execute {
         listOf("drawable/jam_icon_front.xml", "drawable/jam_icon_back.xml", "drawable-anydpi-v26/jam_icon.xml", "drawable/jam_icon.xml").forEach { name ->
@@ -85,7 +85,7 @@ private val jamManifestPatch = resourcePatch {
                 attributes.forEach { (name, value) -> setAttributeNS(ANDROID, "android:$name", value) }
             }
             application.appendChild(element("provider", "name" to "app.jam.music.JamStart", "authorities" to "$packageName.jam",
-                "exported" to "false", "multiprocess" to "true", "initOrder" to "1000"))
+                "exported" to "false", "initOrder" to "1000"))
             val page = element("activity", "name" to "app.jam.music.JamSettings", "exported" to "true", "label" to "Jam",
                 "icon" to "@drawable/jam_icon", "theme" to "@android:style/Theme.DeviceDefault.NoActionBar", "taskAffinity" to "$packageName.jam",
                 "configChanges" to "orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode", "windowSoftInputMode" to "adjustResize")
