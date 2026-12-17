@@ -78,8 +78,21 @@ Register-Case -Id 'jam-installed' -Title 'Jam installed from its package, opened
         Add-Check -Ctx $Ctx -Name 'closing the window keeps Apple Music ready' -Passed (@(Get-AppProcesses).Count -gt 0)
         $clock = [Diagnostics.Stopwatch]::StartNew()
         Start-AppNormally
-        $back = Wait-Until -TimeoutSeconds 20 -Condition { (Get-AppleMusicWindow) -ne [IntPtr]::Zero }
+        while ((Get-AppleMusicWindow) -eq [IntPtr]::Zero -and $clock.Elapsed.TotalSeconds -lt 20) { Start-Sleep -Milliseconds 20 }
+        $back = (Get-AppleMusicWindow) -ne [IntPtr]::Zero
         Add-Check -Ctx $Ctx -Name 'opening it again shows the window' -Passed $back -Detail "$($clock.ElapsedMilliseconds) ms"
+
+        # What Windows runs at the sign-in: Apple Music's files read ahead, then Apple Music opened out of sight.
+        Stop-BenchProcesses
+        Set-Settings @{ 'speed.prelaunch' = 'on' }
+        $run = (Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').JamForAppleMusic
+        Add-Check -Ctx $Ctx -Name 'the sign-in entry says it is the sign-in' -Passed ($run -match '--register --sign-in') -Detail $run
+        $exe = ([regex]::Match($run, '^"([^"]+)"')).Groups[1].Value
+        Start-Process -FilePath $exe -ArgumentList '--register', '--sign-in' | Out-Null
+        $waits = Wait-Journal -FileName 'background.log' -Text 'Prelaunch:' -TimeoutSeconds 120
+        $background = [string](Read-Journal 'background.log')
+        Add-Check -Ctx $Ctx -Name "Apple Music's files are read ahead" -Passed ($background -match 'Warm-up: \d+ of \d+ files read') -Detail ([regex]::Match($background, 'Warm-up:.*')).Value
+        Add-Check -Ctx $Ctx -Name 'Apple Music waits out of sight' -Passed ($waits -and $background -match 'waits in the notification area' -and (Get-AppleMusicWindow) -eq [IntPtr]::Zero) -Detail ([regex]::Match($background, 'Prelaunch:.*')).Value
         $crashes = @(Get-AppCrashEvents -Since $since)
         Add-Check -Ctx $Ctx -Name 'no Apple Music crash' -Passed ($crashes.Count -eq 0) -Detail "$(Format-CrashEvents -Events $crashes)"
     } finally {

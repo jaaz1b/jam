@@ -50,6 +50,7 @@ public static class JamScreenWatch {
             if (before != null) {
                 int different = 0;
                 for (int i = 0; i < now.Length; i++) {
+                    if (i % W >= W - 6) continue;  // the scroll bar, which hides by itself a second later
                     int a = now[i], b = before[i];
                     if (a != b && Math.Abs((a >> 16 & 255) - (b >> 16 & 255)) + Math.Abs((a >> 8 & 255) - (b >> 8 & 255)) + Math.Abs((a & 255) - (b & 255)) > 18) different++;
                 }
@@ -206,7 +207,7 @@ function Invoke-SpeedRun {
             $name = [string]$element.Current.Name
             $kind = ([string]$element.Current.ControlType.ProgrammaticName) -replace 'ControlType\.', ''
             if ($name -and $kind -in 'Button', 'ListItem', 'DataItem', 'Hyperlink') { $names += "${kind}:$name" }
-            if (-not $tile -and $kind -in 'Button', 'ListItem', 'DataItem' -and $name -match 'Apple Music (1|Hits|Country|Club|Chill)|Tune In') { $tile = $element; $station = "${kind}:$name" }
+            if (-not $tile -and $kind -in 'Button', 'ListItem', 'DataItem' -and $name -match 'LiveRadioGridLockup') { $tile = $element; $station = "${kind}:$name" }
         }
         if ($Mode -eq 'apple' -and $Round -eq 1) { Write-Host "  radio page: $(($names | Select-Object -First 120) -join ' | ')" }
         if ($tile) {
