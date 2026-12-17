@@ -38,7 +38,11 @@ jobs:
         run: |
           sed -i "s/^version = .*/version = $VERSION/" gradle.properties
           chmod +x gradlew
-          ./gradlew buildAndroid --no-daemon --stacktrace
+          for try in 1 2 3; do  # GitHub Packages and JitPack do not always answer
+            ./gradlew buildAndroid --no-daemon && break
+            [ $try = 3 ] && exit 1
+            sleep 30
+          done
           ls -la patches/build/libs
       - name: Try it on the stand-in app
         run: |
