@@ -9,7 +9,7 @@
   "tags": ["lastfm", "scrobble"],
   "kitApi": "1.0",
   "main": "main.js",
-  "processes": ["engine"],
+  "processes": ["ui"],
   "permissions": ["player.read", "storage", "notifications", "network:ws.audioscrobbler.com", "network:www.last.fm"],
   "settings": [
     {"key": "connect", "label": "Use my Last.fm account", "type": "toggle", "default": true},

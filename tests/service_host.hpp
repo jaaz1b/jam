@@ -53,6 +53,7 @@ struct ServiceHost : FakeHost, HttpPostHost, BrowserHost, DiscordHost, TrayHost,
     HttpResponse postResponse{201, "sent"};
     std::vector<ShownActivity> activities;
     std::vector<std::string> clearedActivities;
+    std::vector<AccountActivity> onAccount;
     std::map<std::string, std::vector<TrayItem>> trayMenus;
     std::vector<std::string> trayRemoved;
     std::vector<std::string> midiSubscribers;
@@ -95,6 +96,16 @@ struct ServiceHost : FakeHost, HttpPostHost, BrowserHost, DiscordHost, TrayHost,
         return true;
     }
     void ClearActivity(const std::string& elementId) override { clearedActivities.push_back(elementId); }
+    bool ShowOnAccount(const std::string&, const AccountActivity& shown) override {
+        onAccount.push_back(shown);
+        return true;
+    }
+    DiscordHost::Status AccountStatus() override { return {discord::AccountState::Online, "zoe"}; }
+    std::optional<std::string> Protect(const std::string& text) override { return "sealed:" + text; }
+    std::optional<std::string> Unprotect(const std::string& text) override {
+        if (text.rfind("sealed:", 0) != 0) return std::nullopt;
+        return text.substr(7);
+    }
     bool SetTrayMenu(const std::string& elementId, const std::vector<TrayItem>& items) override {
         trayMenus[elementId] = items;
         return true;

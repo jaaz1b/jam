@@ -209,11 +209,16 @@ function serviceAmpify(manifest, { config = {}, storage = new Map(), state = nul
         need("ipc.discord");
         world.cleared++;
       },
+      status: () => ({ state: world.discordState ?? "online", user: "zoe" }),
+      protect: (text) => "sealed:" + Buffer.from(text).toString("base64"),
+      unprotect: (text) => (text.startsWith("sealed:") ? Buffer.from(text.slice(7), "base64").toString() : null),
     },
     http: {
-      post: (url, body) => {
+      post: (url, body, options = {}) => {
         need(`network:${new URL(url).host}`);
-        world.posts.push({ url, body });
+        world.posts.push({ url, body, headers: options.headers ?? null });
+        const given = world.postAnswer && world.postAnswer(url, body);  // a service other than Last.fm
+        if (given) return Promise.resolve({ ...given });
         if (world.postRejects > 0) {
           world.postRejects--;
           return Promise.reject(new RangeError("too many requests in flight (4 at most)"));
@@ -4327,53 +4332,156 @@ const settleAll = async () => { for (let i = 0; i < 8; i++) await settle(); };
 const KEYS = { "api-key": "k".repeat(32), "api-secret": "s".repeat(32) };
 const posted = (world, method) => world.posts.map((p) => new URLSearchParams(p.body)).filter((p) => p.get("method") === method);
 
-test("jam-discord shows the song with the cover Apple's search finds, and its link", async () => {
+const APP_ID = "123456789012345678";
+const sealed = (account) => ({ id: APP_ID, sealed: "sealed:" + Buffer.from(JSON.stringify(account)).toString("base64") });
+const opened = (entry) => JSON.parse(Buffer.from(entry.sealed.slice(7), "base64").toString());
+// Discord's side: pictures get an address; world.device and world.tokens are its other answers, in turn, the last one kept.
+function jamDiscord({ config = {}, account = { access: "tok", refresh: "ref", until: Number.MAX_SAFE_INTEGER } } = {}) {
   const { manifest, source } = jam("jam-discord");
-  const fake = serviceAmpify(manifest);
+  const storage = new Map(account ? [["account", sealed(account)]] : []);
+  const fake = serviceAmpify(manifest, { config: { "app-id": APP_ID, connect: true, ...config }, storage });
+  const json = (status, body) => ({ status, text: JSON.stringify(body) });
+  fake.world.tokens = [];
+  fake.world.postAnswer = (url, body) => {
+    if (url.endsWith("/external-assets")) return json(200, [{ url: body.urls[0], external_asset_path: "external/" + body.urls[0].split("/").at(-1) }]);
+    if (url.endsWith("/oauth2/device/authorize")) {
+      return fake.world.device ?? json(200, { device_code: "dev", user_code: "ABCD-EFGH", verification_uri_complete: "https://discord.com/activate?user_code=ABCD-EFGH", expires_in: 300, interval: 5 });
+    }
+    if (url.endsWith("/oauth2/token")) return fake.world.tokens.length > 1 ? fake.world.tokens.shift() : fake.world.tokens[0];
+    return json(200, {});
+  };
+  return { ...fake, json, run: () => runIn(source, fake.context) };
+}
+const sentTo = (world, end) => world.posts.filter((p) => p.url.endsWith(end));
+
+test("jam-discord shows the song with the cover Apple's search finds, and its link", async () => {
+  const fake = jamDiscord();
   fake.world.getAnswer = () => ({ status: 200, text: JSON.stringify({ results: [
     { trackName: "Halo (Remix)", artistName: "Beyonce", collectionName: "Album", artworkUrl100: "https://a.mzstatic.com/r/100x100bb.jpg" },
     { trackName: "Halo", artistName: "Beyoncé", collectionName: "Album", artworkUrl100: "https://a.mzstatic.com/h/100x100bb.jpg", trackViewUrl: "https://music.apple.com/us/album/halo/1?i=2&uo=4" },
   ] }) });
-  runIn(source, fake.context);
+  fake.run();
   fake.emit("trackchange", playing(song("1", "Halo", "Beyoncé"), 200_000, 5000));
   assert.equal(fake.world.activities.length, 0, "Discord waits for the cover");
   await settleAll();
-  const shown = fake.world.activities.at(-1);
-  assert.equal(shown.largeImage, "https://a.mzstatic.com/h/600x600bb.jpg");
+  const asked = sentTo(fake.world, "/external-assets")[0];
+  assert.deepEqual([...asked.body.urls], ["https://a.mzstatic.com/h/600x600bb.jpg"]);
+  assert.equal(asked.headers.authorization, "Bearer tok");
+  assert.equal(fake.world.activities.length, 1);
+  const shown = fake.world.activities[0];
+  assert.equal(shown.clientId, APP_ID);
+  assert.equal(shown.token, "tok");
+  assert.equal(shown.name, "Apple Music");
+  assert.equal(shown.largeImage, "mp:external/600x600bb.jpg");
   assert.equal(shown.details, "Halo");
   assert.equal(shown.state, "Beyoncé");
   assert.equal(shown.endMs - shown.startMs, 200_000);
   assert.equal(shown.buttons[0].url, "https://music.apple.com/us/album/halo/1?i=2");
+
+  // The same song at the same place is not sent again; a jump in it is.
+  fake.emit("statechange", playing(song("1", "Halo", "Beyoncé"), 200_000, 5500));
+  assert.equal(fake.world.activities.length, 1);
+  fake.emit("statechange", playing(song("1", "Halo", "Beyoncé"), 200_000, 90_000));
+  assert.equal(fake.world.activities.length, 2);
 });
 
 test("jam-discord asks Deezer for a song Apple's search lacks, and nobody again after that", async () => {
-  const { manifest, source } = jam("jam-discord");
-  const fake = serviceAmpify(manifest);
+  const fake = jamDiscord();
   fake.world.getAnswer = (url) => (url.includes("deezer")
     ? { status: 200, text: JSON.stringify({ data: [{ title: "Nights", artist: { name: "Frank Ocean" }, album: { title: "Blonde", cover_xl: "https://d.dzcdn.net/n.jpg" } }] }) }
     : { status: 200, text: '{"results":[]}' });
-  runIn(source, fake.context);
+  fake.run();
   fake.emit("trackchange", playing(song("1", "Nights", "Frank Ocean", "Blonde"), 300_000));
   await settleAll();
-  assert.equal(fake.world.activities.at(-1).largeImage, "https://d.dzcdn.net/n.jpg");
+  assert.equal(fake.world.activities.at(-1).largeImage, "mp:external/n.jpg");
   fake.emit("statechange", playing(song("1", "Nights", "Frank Ocean", "Blonde"), 300_000, 9000));
   await settleAll();
   assert.equal(fake.world.gets.length, 2);
+  assert.equal(sentTo(fake.world, "/external-assets").length, 1);
 });
 
 test("jam-discord shows Jam's picture when no cover is found, uploads nothing, and clears on pause", async () => {
-  const { manifest, source } = jam("jam-discord");
-  const fake = serviceAmpify(manifest, { config: { "app-id": "123456789012345678" } });
+  const fake = jamDiscord();
   fake.world.getAnswer = () => ({ status: 500, text: "" });
-  runIn(source, fake.context);
+  fake.run();
   fake.emit("trackchange", playing(song("1", "My demo", "Me"), 100_000));
   await settleAll();
-  assert.match(fake.world.activities.at(-1).largeImage, /discord-asset-jam\.png$/);
-  assert.equal(fake.world.activities.at(-1).clientId, "123456789012345678");
+  assert.equal(fake.world.activities.at(-1).largeImage, "mp:external/discord-asset-jam.png");
   assert.equal(fake.world.forms.length, 0);
   const before = fake.world.cleared;
   fake.emit("statechange", { ...playing(song("1", "My demo", "Me"), 100_000), playing: false });
   assert.equal(fake.world.cleared, before + 1);
+});
+
+test("jam-discord signs in on Discord's page with the user's own application, then shows the song", async () => {
+  const fake = jamDiscord({ account: null });
+  fake.world.getAnswer = () => ({ status: 500, text: "" });
+  fake.world.tokens = [fake.json(400, { error: "authorization_pending" }), fake.json(200, { access_token: "new", refresh_token: "r2", expires_in: 604800 })];
+  fake.world.state = playing(song("1", "Halo", "Beyoncé"), 100_000);
+  fake.run();
+  await settleAll();
+  const asked = new URLSearchParams(sentTo(fake.world, "/device/authorize")[0].body);
+  assert.equal(asked.get("client_id"), APP_ID);
+  assert.equal(asked.get("scope"), "openid sdk.social_layer_presence");
+  assert.deepEqual(fake.world.opened, ["https://discord.com/activate?user_code=ABCD-EFGH"]);
+  assert.match(fake.world.notes.at(-1).text, /ABCD-EFGH/);
+  assert.equal(fake.world.activities.length, 0);
+  fake.tick(5000); await settleAll();
+  assert.equal(fake.storage.has("account"), false);
+  fake.tick(5000); await settleAll();
+  const exchange = new URLSearchParams(sentTo(fake.world, "/oauth2/token").at(-1).body);
+  assert.equal(exchange.get("device_code"), "dev");
+  assert.equal(exchange.get("client_secret"), null);
+  assert.equal(opened(fake.storage.get("account")).access, "new");
+  assert.doesNotMatch(JSON.stringify(fake.storage.get("account")), /"new"/, "the token is not kept as it is");
+  assert.equal(fake.world.activities.at(-1).token, "new");
+  const posts = fake.world.posts.length;
+  fake.tick(5000); await settleAll();
+  assert.equal(fake.world.posts.length, posts, "nobody is asked after the sign-in");
+});
+
+test("jam-discord says what is wrong when the application is refused, or its number is missing", async () => {
+  const refused = jamDiscord({ account: null });
+  refused.world.device = refused.json(401, { error: "invalid_client" });
+  refused.run();
+  await settleAll();
+  assert.match(refused.world.notes.at(-1).text, /Public Client/);
+  assert.equal(refused.world.opened.length, 0);
+
+  const missing = jamDiscord({ account: null, config: { "app-id": "12" } });
+  missing.run();
+  await settleAll();
+  assert.match(missing.world.notes.at(-1).text, /application ID/);
+  assert.equal(missing.world.posts.length, 0);
+
+  const off = jamDiscord({ account: null, config: { connect: false } });
+  off.world.state = playing(song("1", "Halo", "Beyoncé"), 100_000);
+  off.run();
+  await settleAll();
+  assert.equal(off.world.posts.length + off.world.notes.length + off.world.activities.length, 0);
+});
+
+test("jam-discord renews its sign-in before it ends and when Discord refuses it, and says so when it cannot", async () => {
+  const fake = jamDiscord({ account: { access: "old", refresh: "ref", until: 0 } });
+  fake.world.getAnswer = () => ({ status: 500, text: "" });
+  fake.world.tokens = [fake.json(200, { access_token: "t2", refresh_token: "r2", expires_in: 604800 }), fake.json(400, { error: "invalid_grant" })];
+  fake.world.state = playing(song("1", "Halo", "Beyoncé"), 100_000);
+  fake.run();
+  await settleAll();
+  assert.equal(new URLSearchParams(sentTo(fake.world, "/oauth2/token")[0].body).get("refresh_token"), "ref");
+  assert.equal(fake.world.activities.at(-1).token, "t2");
+  fake.world.discordState = "token";
+  fake.tick(60_000); await settleAll();
+  assert.equal(fake.storage.has("account"), false);
+  assert.match(fake.world.notes.at(-1).text, /signed Jam out/);
+});
+
+test("jam-discord turned off ends the sign-in at Discord too", async () => {
+  const fake = jamDiscord({ config: { connect: false } });
+  fake.run();
+  await settleAll();
+  assert.equal(new URLSearchParams(sentTo(fake.world, "/oauth2/token/revoke")[0].body).get("token"), "ref");
+  assert.equal(fake.storage.has("account"), false);
 });
 
 test("jam-lastfm signs in, then scrobbles a song heard for half its length, once", async () => {

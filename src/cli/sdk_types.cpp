@@ -240,7 +240,7 @@ type TextProps = TooltipProps & Omit<PlaceProps, "align"> & TextStyleProps & {
 };
 type TooltipWrapperProps = { label?: string; content?: string; placement?: "top" | "bottom" | "left" | "right"; delay?: number; showDelay?: number };
 type DiscordActivity = {
-  clientId: string; type?: "playing" | "listening" | "watching" | "competing";
+  clientId: string; token?: string; name?: string; type?: "playing" | "listening" | "watching" | "competing";
   statusDisplay?: "name" | "state" | "details"; details?: string; state?: string;
   largeImage?: string; largeText?: string; smallImage?: string; smallText?: string;
   detailsUrl?: string; stateUrl?: string; largeUrl?: string; smallUrl?: string;
@@ -442,6 +442,9 @@ declare const Ampify: {
   discord: {
     setActivity(activity: DiscordActivity): boolean;
     clear(): void;
+    status(): { state: "off" | "connecting" | "online" | "network" | "token" | "app"; user: string };
+    protect(text: string): string | null;
+    unprotect(text: string): string | null;
   };
   tray: {
     setMenu(items: Array<{ label: string; onClick: () => void; checked?: boolean; enabled?: boolean } | "-">): boolean;

@@ -222,7 +222,7 @@ bool ReadActivityField(const std::string& key, const Json& field, Activity& acti
     if (key == "buttons") return ReadButtons(field, activity.buttons, error);
     if (key == "startMs") return ReadTimestamp(key, field, activity.startMs, error);
     if (key == "endMs") return ReadTimestamp(key, field, activity.endMs, error);
-    if (key == "clientId") return true;  // read by the caller
+    if (key == "clientId" || key == "token" || key == "name") return true;  // read by the caller
     Fail(error, "unknown field in setActivity: " + key);
     return false;
 }

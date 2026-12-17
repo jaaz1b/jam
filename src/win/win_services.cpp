@@ -14,6 +14,7 @@
 #include "../core/natives/service_flags.hpp"
 #include "../core/output_files.hpp"
 #include "airplay_service.hpp"
+#include "discord_account.hpp"
 #include "discord_ipc.hpp"
 #include "midi.hpp"
 #include "remote_server.hpp"
@@ -57,6 +58,7 @@ Services::~Services() {
     if (m_midi) m_midi->Close();
     if (m_tray) m_tray->Stop();
     m_discord.reset();
+    m_discordAccount.reset();
 }
 
 void Services::SetEventSink(EventSink sink) { m_sink = std::move(sink); }
@@ -183,10 +185,28 @@ bool Services::SetActivity(const std::string& elementId, const std::string& clie
 }
 
 void Services::ClearActivity(const std::string& elementId) {
-    if (!m_discord || m_discordOwner != elementId) return;
-    m_discord->Set({}, std::nullopt);
+    if (m_discordOwner != elementId) return;
+    if (m_discord) m_discord->Set({}, std::nullopt);
+    if (m_discordAccount) m_discordAccount->Clear();
     m_discordOwner.clear();
 }
+
+bool Services::ShowOnAccount(const std::string& elementId, const AccountActivity& shown) {
+    EnsureStarted();
+    if (!m_discordAccount) m_discordAccount = std::make_unique<DiscordAccount>(m_journal);
+    m_discordOwner = elementId;
+    m_discordAccount->Show(shown.token, discord::PresenceJson(shown.name, shown.activity));
+    return true;
+}
+
+DiscordHost::Status Services::AccountStatus() {
+    if (!m_discordAccount) return {};
+    return {m_discordAccount->state(), m_discordAccount->user()};
+}
+
+std::optional<std::string> Services::Protect(const std::string& text) { return ProtectForUser(text); }
+
+std::optional<std::string> Services::Unprotect(const std::string& text) { return UnprotectForUser(text); }
 
 void Services::StartMidi() {
     std::string error;

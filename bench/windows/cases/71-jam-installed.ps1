@@ -70,8 +70,8 @@ Register-Case -Id 'jam-installed' -Title 'Jam installed from its package, opened
         Start-Sleep -Seconds 5
         Save-Screenshot -Ctx $Ctx -Name '4-strawberry' | Out-Null
 
-        $engine = Wait-Until -TimeoutSeconds 15 -Condition { [string](Read-Journal 'AMPLibraryAgent.log') -match 'jam-discord' }
-        Add-Info -Ctx $Ctx -Name 'Discord and Last.fm in the engine (this Windows may not hand it over)' -Detail "$engine"
+        $extras = Wait-Until -TimeoutSeconds 15 -Condition { $text = [string](Read-Journal 'AppleMusic.log'); $text -match 'jam-discord' -and $text -match 'jam-lastfm' }
+        Add-Check -Ctx $Ctx -Name 'Discord and Last.fm start with Apple Music, before any song' -Passed $extras
         $main = Get-AppleMusicWindow
         @(Get-AppProcesses)[0].CloseMainWindow() | Out-Null
         Start-Sleep -Seconds 4

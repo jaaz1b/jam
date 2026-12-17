@@ -38,6 +38,7 @@
 
 namespace ampify::win {
 
+class DiscordAccount;
 class DiscordIpc;
 class TrayIcon;
 class RemoteServer;
@@ -74,6 +75,10 @@ public:
     bool SetActivity(const std::string& elementId, const std::string& clientId,
                      const discord::Activity& activity) override;
     void ClearActivity(const std::string& elementId) override;
+    bool ShowOnAccount(const std::string& elementId, const AccountActivity& shown) override;
+    DiscordHost::Status AccountStatus() override;
+    std::optional<std::string> Protect(const std::string& text) override;
+    std::optional<std::string> Unprotect(const std::string& text) override;
     bool SetTrayMenu(const std::string& elementId, const std::vector<TrayItem>& items) override;
     void RemoveTrayMenu(const std::string& elementId) override;
     bool SubscribeMidi(const std::string& elementId) override;
@@ -129,6 +134,7 @@ private:
     EventSink m_sink;
 
     std::unique_ptr<DiscordIpc> m_discord;
+    std::unique_ptr<DiscordAccount> m_discordAccount;
     std::string m_discordOwner;
 
     std::unique_ptr<TrayIcon> m_tray;

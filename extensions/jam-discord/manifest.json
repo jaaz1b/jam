@@ -2,20 +2,21 @@
   "$schema": "../../schemas/manifest.schema.json",
   "id": "jam-discord",
   "name": "Discord status",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "extension",
   "author": "Jam",
-  "description": "Shows the song playing on your Discord profile: cover, artist, album, time and links. Discord has to be open on this PC.",
+  "description": "Shows the song playing on your Discord profile: cover, artist, album, time and links. Uses your own Discord application; the Discord app does not have to be installed.",
   "tags": ["discord", "status"],
   "kitApi": "1.0",
   "main": "main.js",
-  "processes": ["engine"],
-  "permissions": ["player.read", "storage", "ipc.discord", "network:itunes.apple.com", "network:api.deezer.com"],
+  "processes": ["ui"],
+  "permissions": ["player.read", "storage", "notifications", "ipc.discord", "network:discord.com", "network:itunes.apple.com", "network:api.deezer.com"],
   "settings": [
+    {"key": "app-id", "label": "Your Discord application ID", "type": "text", "default": ""},
+    {"key": "connect", "label": "Sign in with Discord", "type": "toggle", "default": false},
     {"key": "status-line", "label": "Name shown in the member list", "type": "choice", "options": ["Song", "Artist", "App name"], "default": "Artist"},
     {"key": "show-progress", "label": "Show the time", "type": "toggle", "default": true},
     {"key": "show-buttons", "label": "Show a Listen on Apple Music button", "type": "toggle", "default": true},
-    {"key": "show-paused", "label": "Stay visible while paused", "type": "toggle", "default": false},
-    {"key": "app-id", "label": "Your own Discord application ID (optional)", "type": "text", "default": ""}
+    {"key": "show-paused", "label": "Stay visible while paused", "type": "toggle", "default": false}
   ]
 }

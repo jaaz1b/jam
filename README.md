@@ -26,10 +26,29 @@ The files are not code-signed, so SmartScreen warns about them.
 
 What it cannot change: how fast Apple's servers answer.
 
-## Last.fm and Discord
+## Discord
 
-Both are on after the install. Last.fm's page opens once to allow Jam. Without Jam's own key in the build, put yours in
-Jam > Extensions (free at last.fm/api/account/create). Discord needs its desktop app open.
+The status goes to your profile from your own Discord application, over Jam's own sign-in: the Discord app does not have
+to be installed. In **Jam > Sound and extensions > Discord status**:
+
+1. Type your **application ID** (discord.com/developers > your application; name it "Apple Music", since Discord shows
+   that name). In its OAuth2 page **Public Client** must be on, and the **Social SDK** enabled. No redirect is needed.
+   The application made for Jam Presence works as it is.
+2. Turn **Sign in with Discord** on and press Authorize on the page that opens, once. Turning it off signs out.
+
+While a song plays, Discord shows you online. The sign-in is kept encrypted for your Windows account.
+
+## Last.fm
+
+Last.fm's page opens once to allow Jam. It takes a Last.fm API key, free at last.fm/api/account/create, typed once in
+**Jam > Sound and extensions > Last.fm scrobbler**; a build can carry one (repository secrets `LASTFM_API_KEY` and
+`LASTFM_API_SECRET`).
+
+## The screen's brightness flickers with Apple Music open
+
+That is G-Sync or FreeSync following the window, on the monitor where it is on; Apple Music does it without Jam too.
+NVIDIA Control Panel > Set up G-SYNC > *Enable for full screen mode*. AMD Software > Gaming > Apple Music > AMD FreeSync
+off.
 
 ## Licence
 

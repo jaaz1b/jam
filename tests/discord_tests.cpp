@@ -4,6 +4,7 @@
 #include <string>
 
 #include "../src/core/discord_frame.hpp"
+#include "../src/core/discord_gateway.hpp"
 #include "service_host.hpp"
 #include "test.hpp"
 
@@ -187,4 +188,122 @@ TEST_CASE(DiscordModule_NeedsPermissionSettingAndValidActivity) {
 
     on->Stop();  // the presence goes away with the element
     CHECK(f.host.clearedActivities.size() == 1 && f.host.clearedActivities[0] == "discord-on");
+}
+
+// --- The account's own connection (src/core/discord_gateway.*) ---------------------------------------------------------
+
+namespace {
+
+using ampify::discord::AccountState;
+using ampify::discord::GatewaySession;
+
+constexpr char kHello[] = R"({"op":10,"d":{"heartbeat_interval":40000}})";
+constexpr char kReadyMessage[] =
+    R"({"op":0,"s":1,"t":"READY","d":{"user":{"username":"zoe","global_name":"Zoé"}}})";
+
+bool Holds(const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; }
+
+}  // namespace
+
+TEST_CASE(DiscordGateway_IdentifiesWithTheTokenThenShowsTheLatest) {
+    GatewaySession session("tok", 0);
+    std::vector<std::string> out;
+    session.Show("first");
+    session.Show("latest");
+    session.Tick(10, out);
+    CHECK(out.empty());  // Discord speaks first
+    session.Receive(kHello, 100, out);
+    CHECK(out.size() == 1 && Holds(out[0], R"("op":2)") && Holds(out[0], R"("token":"Bearer tok")"));
+    CHECK(!session.ready());
+    session.Receive(kReadyMessage, 200, out);
+    CHECK(session.ready() && session.user() == "Zoé");
+    CHECK(out.size() == 2 && out[1] == "latest");
+
+    // The next change waits for the gap, and only the last one goes.
+    session.Show("a");
+    session.Show("b");
+    session.Tick(300, out);
+    CHECK(out.size() == 2 && session.NextTick() == 4200);
+    session.Tick(4200, out);
+    CHECK(out.size() == 3 && out[2] == "b");
+}
+
+TEST_CASE(DiscordGateway_HeartbeatsCarryTheSequenceAndASilentLineEnds) {
+    GatewaySession session("tok", 0);
+    std::vector<std::string> out;
+    session.Receive(kHello, 0, out);
+    session.Receive(kReadyMessage, 10, out);
+    out.clear();
+    CHECK(session.NextTick() == 20000);
+    session.Tick(20000, out);
+    CHECK(out.size() == 1 && out[0] == R"({"op":1,"d":1})");
+    session.Receive(R"({"op":11})", 20100, out);
+    session.Tick(60000, out);
+    CHECK(out.size() == 2 && !session.over());
+    session.Tick(100000, out);  // the second one was never answered
+    CHECK(session.over());
+}
+
+TEST_CASE(DiscordGateway_EndsWhenDiscordNeverSpeaksOrAsksForIt) {
+    std::vector<std::string> out;
+    GatewaySession silent("tok", 1000);
+    silent.Tick(15999, out);
+    CHECK(!silent.over());
+    silent.Tick(16000, out);
+    CHECK(silent.over());
+    for (const char* text : {R"({"op":7})", R"({"op":9,"d":false})"}) {
+        GatewaySession session("tok", 0);
+        session.Receive(text, 1, out);
+        CHECK(session.over());
+    }
+    GatewaySession nonsense("tok", 0);
+    nonsense.Receive("not json", 1, out);
+    nonsense.Receive(R"({"op":"10"})", 1, out);
+    CHECK(!nonsense.over() && out.empty());
+}
+
+TEST_CASE(DiscordGateway_PresenceAndCloseCodes) {
+    ampify::discord::Activity activity;
+    activity.type = 2;
+    activity.statusDisplay = 1;
+    activity.details = "Halo";
+    activity.state = "Beyoncé";
+    activity.largeImage = "mp:external/x";
+    activity.startMs = 1700000000500;
+    activity.buttons = {{"Listen", "https://music.apple.com/1"}};
+    std::string json = ampify::discord::PresenceJson("Apple Music", activity);
+    CHECK(json == R"({"op":3,"d":{"since":0,"activities":[{"name":"Apple Music","type":2,"status_display_type":1,)"
+                  R"("details":"Halo","state":"Beyoncé","timestamps":{"start":1700000000500},)"
+                  R"("assets":{"large_image":"mp:external/x"},"buttons":["Listen"],)"
+                  R"("metadata":{"button_urls":["https://music.apple.com/1"]}}],"status":"online","afk":false}})");
+    CHECK(Holds(ampify::discord::PresenceJson("", std::nullopt), R"("activities":[])"));
+
+    CHECK(ampify::discord::StateAfterClose(4004) == AccountState::Token);
+    CHECK(ampify::discord::StateAfterClose(4014) == AccountState::App);
+    CHECK(ampify::discord::StateAfterClose(0) == AccountState::Network);
+}
+
+TEST_CASE(DiscordModule_ShowsOnTheAccountOfAToken) {
+    ampify::test::ServiceFixture<> f;
+    f.host.settings["discord.enabled"] = "1";
+    auto element = f.Make("discord-account", R"(
+        const activity = { clientId: "123456789012345678", token: "tok.en-1", name: "Apple Music", details: "Title" };
+        Ampify.log("shown " + Ampify.discord.setActivity(activity));
+        try { Ampify.discord.setActivity({ ...activity, token: "a\r\nb" }); } catch (e) { Ampify.log("token " + e.name); }
+        const { state, user } = Ampify.discord.status();
+        Ampify.log("status " + state + " " + user);
+        const kept = Ampify.discord.protect("sécret");
+        Ampify.log("kept " + kept + " " + Ampify.discord.unprotect(kept) + " " + Ampify.discord.unprotect("x"));
+    )", R"("ipc.discord")");
+    CHECK(element->Start());
+    CHECK(f.Logged("shown true"));
+    CHECK(f.Logged("token TypeError"));
+    CHECK(f.Logged("status online zoe"));
+    CHECK(f.Logged("kept sealed:sécret sécret null"));
+    CHECK(f.host.activities.empty());  // the Discord program is not asked
+    CHECK(f.host.onAccount.size() == 1);
+    if (f.host.onAccount.size() == 1) {
+        CHECK(f.host.onAccount[0].token == "tok.en-1" && f.host.onAccount[0].name == "Apple Music");
+        CHECK(f.host.onAccount[0].activity.details == "Title");
+    }
 }

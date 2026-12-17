@@ -21,7 +21,7 @@ const TEXTS = {
   late: "Last.fm was not allowed in time. Turn \"Use my Last.fm account\" off and on in Settings > Jam to try again.",
   blocked: "Last.fm's page could not open. Turn \"Use my Last.fm account\" off and on in a few seconds.",
   waiting: "Last.fm is not connected yet. Turn \"Use my Last.fm account\" off and on to open its page again.",
-  noKey: "Add your Last.fm API key and shared secret in Settings > Jam > Extensions. They are free at last.fm/api/account/create.",
+  noKey: "Add your Last.fm API key and shared secret in Settings > Jam > Sound and extensions. They are free at last.fm/api/account/create.",
   expired: "Last.fm signed Jam out. Turn \"Use my Last.fm account\" off and on in Settings > Jam to connect again.",
   signedOut: "Signed out of Last.fm.",
 };

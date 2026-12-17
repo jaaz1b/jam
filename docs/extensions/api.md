@@ -698,9 +698,12 @@ Each service is off until the user sets its setting to `1` (`ampify config disco
 
 ```js
 // Discord presence, permission ipc.discord, setting discord.enabled
-Ampify.discord.setActivity({ clientId, type, statusDisplay, details, state, largeImage, largeText, smallImage,
+Ampify.discord.setActivity({ clientId, token, name, type, statusDisplay, details, state, largeImage, largeText, smallImage,
   smallText, detailsUrl, stateUrl, largeUrl, smallUrl, buttons: [{ label, url }], startMs, endMs })
 Ampify.discord.clear()
+Ampify.discord.status() -> { state, user }      // the account's connection, see below
+Ampify.discord.protect(text) -> text | null     // readable by this Windows account only
+Ampify.discord.unprotect(text) -> text | null
 
 // Notification-area icon menu, permission ui.tray, setting tray.enabled
 Ampify.tray.setMenu([{ label, onClick, checked, enabled }, "-"])   // "-" is a separator, 20 entries at most
@@ -720,6 +723,13 @@ Ampify.fs.writeText("now-playing.txt", text)   // -> output\<id>\now-playing.txt
 Discord: `clientId` is a Discord application id. `type` is `"playing"`, `"listening"`, `"watching"` or
 `"competing"`; `statusDisplay` is `"name"`, `"state"` or `"details"`. Links are https; two buttons at most. Ampify
 sends one update every 4 seconds at most, and the last element that calls `setActivity` wins.
+
+With `token`, an access token of the scope `openid sdk.social_layer_presence`, the activity is shown on that account over
+a connection of its own, and the Discord program is not needed; `name` is what it is called ("Apple Music"). Pictures must
+then be assets of the application or Discord's own addresses (`mp:external/...`). Without `token`, it goes through the
+Discord program open on the PC. `status().state` is `"off"`, `"connecting"`, `"online"`, `"network"` (tried again by
+itself), `"token"` (refused: give another one) or `"app"` (the application may not show a status). Keep tokens in
+`storage` only after `protect`.
 
 The local remote listens on `127.0.0.1:<remote.port>` (8974 by default) only. Send the token (`ampify config
 remote.token`) in the `X-Ampify-Token` header. Requests from web pages are refused.
