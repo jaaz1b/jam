@@ -10,7 +10,7 @@ The files are not code-signed, so SmartScreen warns about them.
 
 **Uninstall:** Windows Settings > Apps > Jam for Apple Music. Apple Music's own files are never changed.
 
-**Android:** see [android/](android).
+**Android:** the same features as patches for your own copy of Apple Music, see [android/](android).
 
 ## What makes it quicker
 
