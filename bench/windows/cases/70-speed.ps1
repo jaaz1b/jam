@@ -28,10 +28,11 @@ public static class JamScreenWatch {
     [DllImport("user32.dll", SetLastError = true)] static extern bool SystemParametersInfoW(int action, int p, IntPtr v, int flags);
     const int W = 320, H = 200;
     static Thread thread; static volatile bool stop; static List<double> changes; static int looks;
+    public static bool Keep; static List<KeyValuePair<double, int[]>> kept = new List<KeyValuePair<double, int[]>>();
     public static bool Animations(bool on) { return SystemParametersInfoW(0x1043, 0, (IntPtr)(on ? 1 : 0), 2); }
     public static double Now() { return Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency; }
     public static void Begin(IntPtr window) {
-        stop = false; changes = new List<double>(); looks = 0;
+        stop = false; changes = new List<double>(); looks = 0; kept.Clear();
         thread = new Thread(() => Watch(window)); thread.Priority = ThreadPriority.AboveNormal; thread.Start();
     }
     static void Watch(IntPtr window) {
@@ -52,12 +53,25 @@ public static class JamScreenWatch {
                     int a = now[i], b = before[i];
                     if (a != b && Math.Abs((a >> 16 & 255) - (b >> 16 & 255)) + Math.Abs((a >> 8 & 255) - (b >> 8 & 255)) + Math.Abs((a & 255) - (b & 255)) > 18) different++;
                 }
-                if (different > 24) lock (changes) changes.Add(at);
+                if (different > 24) { lock (changes) changes.Add(at); if (Keep && kept.Count < 400) kept.Add(new KeyValuePair<double, int[]>(at, (int[])now.Clone())); }
             } else before = new int[W * H];
             Array.Copy(now, before, now.Length);
             Thread.Sleep(8);
         }
         SelectObject(dc, old); DeleteObject(bitmap); DeleteDC(dc); ReleaseDC(IntPtr.Zero, screen);
+    }
+    // The frames kept since `since`, as raw 32-bit pixels one under the other, and their times: read by a person later.
+    public static string Save(double since, string path) {
+        var times = new List<string>();
+        using (var file = System.IO.File.Create(path)) {
+            foreach (var frame in kept) {
+                if (frame.Key < since) continue;
+                var bytes = new byte[W * H * 4]; Buffer.BlockCopy(frame.Value, 0, bytes, 0, bytes.Length);
+                file.Write(bytes, 0, bytes.Length);
+                times.Add(((int)(frame.Key - since)).ToString());
+            }
+        }
+        return string.Join(",", times);
     }
     public static double LastChange() { lock (changes) return changes.Count == 0 ? 0 : changes[changes.Count - 1]; }
     // From `since`: first change, last change, changed looks, all looks. -1 when nothing changed.
@@ -93,7 +107,8 @@ function Measure-SpeedIdle {
 
 # Opens a page and waits until the window was still for 700 ms: when the first and the last change came after the click.
 function Measure-SpeedPage {
-    param($Page, [IntPtr]$Window, [int]$TimeoutMs = 9000)
+    param($Page, [IntPtr]$Window, [int]$TimeoutMs = 9000, [string]$Film = '')
+    [JamScreenWatch]::Keep = [bool]$Film
     [JamScreenWatch]::Begin($Window)
     Start-Sleep -Milliseconds 120
     $cpu = Get-SpeedCpu
@@ -105,6 +120,7 @@ function Measure-SpeedPage {
         if (([JamScreenWatch]::Now() - $last) -ge 700) { break }
     }
     $seen = [JamScreenWatch]::End($clicked)
+    if ($Film) { Write-Host "  film $(Split-Path -Leaf $Film): $([JamScreenWatch]::Save($clicked, $Film))" }
     if (-not $way -or $seen[1] -lt 0) { return $null }
     return [pscustomobject]@{ First = $seen[0]; Last = $seen[1]; CpuMs = (Get-SpeedCpu) - $cpu }
 }
@@ -171,6 +187,13 @@ function Invoke-SpeedRun {
             if ($measure -and $pass -gt 1) { $opened += $measure }  # the first pass fills the caches
         }
     }
+    if ($Round -eq 1 -and $Mode -ne 'jam-animated') {
+        foreach ($take in 1..2) {
+            foreach ($page in $pages) {
+                Measure-SpeedPage -Page $page -Window $handle -Film (Join-Path $Ctx.Dir "film-$Mode-$($page.Current.Name)-$take.raw") | Out-Null
+            }
+        }
+    }
     # A live station plays without an account: the first tile of the Radio page that starts one.
     $playing = -1
     $station = ''
@@ -185,7 +208,7 @@ function Invoke-SpeedRun {
             if ($name -and $kind -in 'Button', 'ListItem', 'DataItem', 'Hyperlink') { $names += "${kind}:$name" }
             if (-not $tile -and $kind -in 'Button', 'ListItem', 'DataItem' -and $name -match 'Apple Music (1|Hits|Country|Club|Chill)|Tune In') { $tile = $element; $station = "${kind}:$name" }
         }
-        if ($Mode -eq 'apple' -and $Round -eq 1) { Write-Host "  radio page: $(($names | Select-Object -First 40) -join ' | ')" }
+        if ($Mode -eq 'apple' -and $Round -eq 1) { Write-Host "  radio page: $(($names | Select-Object -First 120) -join ' | ')" }
         if ($tile) {
             $station += ' ' + (Invoke-UiElement -Element $tile)
             Start-Sleep -Seconds 15
@@ -220,7 +243,7 @@ Register-Case -Id 'speed' -Title 'Speed: Apple Music alone against Apple Music w
 
     $results = @()
     $hooked = $false
-    foreach ($round in 1..3) {
+    foreach ($round in 1..$(if ($env:JAM_SPEED_ROUNDS) { [int]$env:JAM_SPEED_ROUNDS } else { 3 })) {
         foreach ($mode in 'apple', 'jam-animated', 'jam') {
             $result = Invoke-SpeedRun -Ctx $Ctx -Mode $mode -Round $round
             $log = [string](Read-Journal 'AppleMusic.log')
